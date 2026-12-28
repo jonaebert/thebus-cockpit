@@ -4,7 +4,10 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, _info, actionI
 	const key = (typeof actionInfo === "string" ? JSON.parse(actionInfo) : actionInfo) ?? {};
 	let settings = key.payload?.settings ?? {};
 	const selects = [...document.querySelectorAll("select[name]")];
-	for (const section of document.querySelectorAll("section[id]")) section.hidden = !key.action?.endsWith(`.${section.id}`);
+	// Ein Abschnitt gilt für die Taste mit seinem Namen oder für die in „data-for“ genannten.
+	for (const section of document.querySelectorAll("section[id]")) {
+		section.hidden = !(section.dataset.for ?? section.id).split(" ").some((name) => key.action?.endsWith(`.${name}`));
+	}
 
 	const show = () => {
 		for (const field of selects) if (settings[field.name] !== undefined) field.value = String(settings[field.name]);
