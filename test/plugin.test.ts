@@ -1,0 +1,116 @@
+// Startet das gebaute Plugin so, wie OpenDeck es tut, und spielt ihm ein simuliertes The Bus vor.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { WebSocketServer, type WebSocket } from "ws";
+import { renderTile, type TileKind, type TileSettings } from "../src/tiles.ts";
+import type { Trip } from "../src/trip.ts";
+
+const FOLDER = fileURLToPath(new URL("../build/de.jonaebert.thebus.sdPlugin", import.meta.url));
+
+test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { timeout: 40_000 }, async (t) => {
+	let requests = 0;
+	const time = (minute: string) => `2026-05-04T08:${minute}:00`;
+	const stops = [["Anfang", "00", 52.5], ["Ende", "02", 52.51]].map(([StopName, m, lat]) => ({
+		StopName, ArrivalTime: time(m as string), DepartureTime: time(m as string), GeoLocation: [lat, 13.4],
+	}));
+	const answers: Record<string, unknown> = {
+		"/world": { DateTime: "2026-05-04T08:03:15" },
+		"/player": { GeoLocation: [52.505, 13.4] },
+		"/mission": { Stops: stops, NextStopIndex: 1 },
+	};
+	const game = createServer((request, response) => {
+		requests++;
+		response.end(`\uFEFF${JSON.stringify(answers[request.url!])}`);
+	});
+	const startGame = async () => {
+		game.listen(37337, "127.0.0.1");
+		await once(game, "listening");
+	};
+	const stopGame = async () => {
+		game.close();
+		game.closeAllConnections();
+		await once(game, "close");
+	};
+	await startGame();
+
+	const deck = new WebSocketServer({ port: 0, host: "127.0.0.1" });
+	await once(deck, "listening");
+	const plugin = spawn(
+		"node",
+		["bin/plugin.js", "-port", String((deck.address() as AddressInfo).port), "-pluginUUID", "de.jonaebert.thebus.sdPlugin", "-registerEvent", "registerPlugin", "-info", "{}"],
+		{ cwd: FOLDER, stdio: "inherit" },
+	);
+	t.after(() => {
+		plugin.kill();
+		deck.close();
+		game.close();
+	});
+
+	const images = new Map<string, string>();
+	let sent = 0;
+	let socket!: WebSocket;
+	const registered = new Promise<Record<string, unknown>>((resolve) =>
+		deck.on("connection", (connection) => {
+			socket = connection;
+			connection.on("message", (data) => {
+				const message = JSON.parse(String(data));
+				if (message.event !== "setImage") return resolve(message);
+				sent++;
+				images.set(message.context, decodeURIComponent(message.payload.image.replace("data:image/svg+xml,", "")));
+			});
+		}),
+	);
+	const crashed = once(plugin, "exit").then(([code]) => assert.fail(`Plugin beendet sich beim Start mit Code ${code}`));
+	crashed.catch(() => {});
+	assert.deepEqual(await Promise.race([registered, crashed]), { event: "registerPlugin", uuid: "de.jonaebert.thebus.sdPlugin" });
+
+	const send = (event: string, kind: TileKind, settings: TileSettings = {}) =>
+		socket.send(JSON.stringify({ event, action: `de.jonaebert.thebus.${kind}`, context: kind, device: "d", payload: { settings, controller: "Keypad" } }));
+	const shows = async (kind: TileKind, expected: string, limit = 8000) => {
+		const end = Date.now() + limit;
+		while (images.get(kind) !== expected) {
+			assert.ok(Date.now() < end, `Taste „${kind}“ zeigt nicht das erwartete Bild`);
+			await new Promise((r) => setTimeout(r, 50));
+		}
+	};
+
+	const trip: Trip = {
+		delay: 135, stop: "Ende", atStop: false, departure: 28920, untilDeparture: -75,
+		legProgress: 0.5, destination: "Ende", stopsLeft: 1, stopsTotal: 2,
+	};
+	const driving = { online: true, clock: 28995, trip } as const;
+	send("willAppear", "delay");
+	await shows("delay", renderTile("delay", driving));
+	for (const kind of ["stop", "departure", "clock", "destination"] as const) {
+		send("willAppear", kind);
+		await shows(kind, renderTile(kind, driving));
+	}
+
+	send("didReceiveSettings", "delay", { tolerance: "180", format: "minutes" });
+	await shows("delay", renderTile("delay", driving, { tolerance: 180, format: "minutes" }));
+
+	const before = sent;
+	await new Promise((r) => setTimeout(r, 2200));
+	assert.equal(sent, before, "unveränderte Tasten werden nicht neu gesendet");
+
+	await stopGame();
+	await shows("delay", renderTile("delay", { online: false }));
+	await startGame();
+	await shows("clock", renderTile("clock", driving));
+
+	for (const kind of ["delay", "stop", "departure", "clock", "destination"] as const) send("willDisappear", kind);
+	await new Promise((r) => setTimeout(r, 500));
+	const quiet = requests;
+	await new Promise((r) => setTimeout(r, 2200));
+	assert.equal(requests, quiet, "ohne sichtbare Taste wird das Spiel nicht abgefragt");
+
+	const exit = once(plugin, "exit");
+	socket.close();
+	const [code] = await exit;
+	assert.equal(code, 0, "beendet sich zusammen mit OpenDeck");
+});

@@ -1,0 +1,73 @@
+// Einstiegspunkt: verbindet OpenDeck (oder die Stream-Deck-Software) mit der Telemetrie des Spiels.
+import { WebSocket } from "ws";
+import { Telemetry } from "./telemetry.ts";
+import { renderTile, TILES, type TileKind, type TileSettings } from "./tiles.ts";
+
+const ACTION_PREFIX = "de.jonaebert.thebus.";
+const GAME_URL = "http://127.0.0.1:37337";
+
+interface Key {
+	kind: TileKind;
+	settings: TileSettings;
+	/** Zuletzt gesendetes Bild, damit unveränderte Tasten keinen Verkehr erzeugen. */
+	shown?: string;
+}
+
+interface DeckEvent {
+	event: string;
+	action?: string;
+	context?: string;
+	payload?: { settings?: TileSettings };
+}
+
+function argument(name: string): string {
+	const value = process.argv[process.argv.indexOf(name) + 1];
+	if (!process.argv.includes(name) || value === undefined) {
+		console.error(`Argument ${name} fehlt. Das Plugin wird von OpenDeck gestartet, nicht von Hand.`);
+		process.exit(1);
+	}
+	return value;
+}
+
+const keys = new Map<string, Key>();
+const socket = new WebSocket(`ws://127.0.0.1:${argument("-port")}`);
+const telemetry = new Telemetry(GAME_URL, () => keys.forEach((key, context) => draw(context, key)));
+
+function draw(context: string, key: Key): void {
+	const svg = renderTile(key.kind, telemetry.current, key.settings);
+	if (svg === key.shown || socket.readyState !== WebSocket.OPEN) return;
+	key.shown = svg;
+	const image = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+	socket.send(JSON.stringify({ event: "setImage", context, payload: { image, target: 0 } }));
+}
+
+function handle(message: DeckEvent): void {
+	const { event, context, action = "" } = message;
+	if (!context) return;
+	if (event === "willAppear") {
+		const kind = action.slice(ACTION_PREFIX.length);
+		if (!action.startsWith(ACTION_PREFIX) || !Object.hasOwn(TILES, kind)) return;
+		const key: Key = { kind: kind as TileKind, settings: message.payload?.settings ?? {} };
+		keys.set(context, key);
+		draw(context, key);
+	} else if (event === "didReceiveSettings") {
+		const key = keys.get(context);
+		if (!key) return;
+		key.settings = message.payload?.settings ?? {};
+		draw(context, key);
+	} else if (event === "willDisappear") {
+		keys.delete(context);
+	} else return;
+	telemetry.setActive(keys.size > 0);
+}
+
+socket.on("open", () => socket.send(JSON.stringify({ event: argument("-registerEvent"), uuid: argument("-pluginUUID") })));
+socket.on("message", (data) => {
+	try {
+		handle(JSON.parse(String(data)) as DeckEvent);
+	} catch (error) {
+		console.error("Nachricht konnte nicht verarbeitet werden:", error);
+	}
+});
+socket.on("error", (error) => console.error("Verbindung zu OpenDeck:", error.message));
+socket.on("close", () => process.exit(0));

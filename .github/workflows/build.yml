@@ -1,0 +1,46 @@
+name: Bauen und testen
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plugin
+          path: dist/*.streamDeckPlugin
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: plugin
+          path: dist
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          test -f "dist/thebus-opendeck-${TAG#v}.streamDeckPlugin"
+          awk -v v="${TAG#v}" '/^## /{p=($2==v);next} p' CHANGELOG.md > notes.md
+          gh release create "$TAG" dist/*.streamDeckPlugin --title "$TAG" --notes-file notes.md --verify-tag

@@ -1,0 +1,63 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+	"UUID": "de.jonaebert.thebus",
+	"Name": "Fahrplan für The Bus",
+	"Version": "2.0.0.0",
+	"Author": "Jona Ebert",
+	"Description": "Verspätung, nächster Halt, Abfahrt, Spielzeit und Ziel aus The Bus live auf deinen Tasten.",
+	"URL": "https://github.com/jonaebert/thebus-opendeck",
+	"Icon": "images/plugin",
+	"Category": "The Bus",
+	"CategoryIcon": "images/category",
+	"CodePath": "bin/plugin.js",
+	"SDKVersion": 2,
+	"Nodejs": { "Version": "20" },
+	"Software": { "MinimumVersion": "6.6" },
+	"OS": [
+		{ "Platform": "windows", "MinimumVersion": "10" },
+		{ "Platform": "mac", "MinimumVersion": "12" }
+	],
+	"Actions": [
+		{
+			"UUID": "de.jonaebert.thebus.delay",
+			"Name": "Verspätung",
+			"Tooltip": "Abweichung vom Fahrplan. Plus heißt zu spät, Minus zu früh.",
+			"Icon": "images/delay",
+			"PropertyInspectorPath": "inspector/delay.html",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/delay-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.stop",
+			"Name": "Nächster Halt",
+			"Tooltip": "Nächste Haltestelle und der Weg dorthin.",
+			"Icon": "images/stop",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/stop-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.departure",
+			"Name": "Abfahrt",
+			"Tooltip": "Planmäßige Abfahrt mit Countdown.",
+			"Icon": "images/departure",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/departure-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.clock",
+			"Name": "Spielzeit",
+			"Tooltip": "Uhrzeit im Spiel.",
+			"Icon": "images/clock",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/clock-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.destination",
+			"Name": "Ziel",
+			"Tooltip": "Endstation und verbleibende Haltestellen.",
+			"Icon": "images/destination",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/destination-key", "ShowTitle": false }]
+		}
+	]
+}

@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fitBlock, measure } from "../src/text.ts";
+import { formatClock, formatDelay, renderTile, TILES, type TileKind } from "../src/tiles.ts";
+
+test("Plus heißt zu spät, Minus zu früh", () => {
+	assert.equal(formatDelay(135), "+2:15");
+	assert.equal(formatDelay(-80), "−1:20");
+	assert.equal(formatDelay(0), "0:00");
+	assert.equal(formatDelay(135, "minutes"), "+2");
+	assert.equal(formatDelay(-30, "minutes"), "0");
+});
+
+test("Uhrzeit", () => assert.equal(formatClock(65 * 60 + 59), "01:05"));
+
+test("Haltestellennamen passen vollständig auf die Taste", () => {
+	const box = { width: 116, height: 68, maxSize: 33, minSize: 17, leading: 1.02 };
+	for (const name of ["Mäckeritzwiesen", "Friedrich-Olbricht-Damm/Saatwinkler Damm", "S+U Hauptbahnhof", "U Jakob-Kaiser-Platz"]) {
+		const { lines, size } = fitBlock(name, "text", box);
+		assert.equal(lines.join("").replaceAll(" ", ""), name.replaceAll(" ", ""), name);
+		for (const line of lines) assert.ok(measure(line, "text", size) <= box.width, `${name}: ${line}`);
+	}
+	const endless = fitBlock("Donaudampfschifffahrtsgesellschaft ".repeat(6), "text", box);
+	assert.ok(endless.lines.at(-1)!.endsWith("…"));
+});
+
+test("Jede Taste zeichnet jeden Zustand ohne ungültige Zahlen", () => {
+	const trip = { stop: "A", atStop: false, legProgress: 0, destination: "B", stopsLeft: 1, stopsTotal: 1 };
+	const states = [
+		{ online: false },
+		{ online: true },
+		{ online: true, clock: 0 },
+		{ online: true, clock: 0, trip },
+		{ online: true, clock: 1, trip: { ...trip, atStop: true, delay: -9999, departure: 0, untilDeparture: -9999 } },
+	] as const;
+	for (const kind of Object.keys(TILES) as TileKind[])
+		for (const state of states) {
+			const svg = renderTile(kind, state, { tolerance: "abc" });
+			assert.match(svg, /^<svg .*<\/svg>$/);
+			assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
+		}
+});

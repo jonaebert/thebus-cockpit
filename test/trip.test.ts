@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { parseTime, timeBetween, TripTracker, type RawMission } from "../src/trip.ts";
+
+// Vier Haltestellen im Abstand von rund 1.100 Metern auf einer geraden Strecke.
+const stop = (StopName: string, lat: number, arrival: string, departure = arrival) => ({
+	StopName,
+	ArrivalTime: `2026-05-04T${arrival}`,
+	DepartureTime: `2026-05-04T${departure}`,
+	GeoLocation: [lat, 13.4],
+});
+const Stops = [
+	stop("Anfang", 52.5, "08:00:00"),
+	stop("Markt", 52.51, "08:02:00", "08:03:00"),
+	stop("Brücke", 52.52, "08:05:00"),
+	stop("Ende", 52.53, "08:07:00"),
+];
+const at = (tracker: TripTracker, time: string, lat: number | undefined, mission: Partial<RawMission> = {}) =>
+	tracker.update({
+		world: { DateTime: `2026-05-04T${time}`, IsInMainMenu: "false" },
+		player: lat === undefined ? {} : { GeoLocation: [lat, 13.4] },
+		mission: { Stops, NextStopIndex: 1, LastStopReachedIndex: 0, ...mission },
+	});
+
+test("Uhrzeiten lesen", () => {
+	assert.equal(parseTime("2026-05-04T08:02:30"), 28950);
+	assert.equal(parseTime("2026-05-04T08:02:30.500Z"), 28950);
+	assert.equal(parseTime("08:02"), 28920);
+	assert.equal(parseTime("2026-05-04"), undefined);
+	assert.equal(parseTime(undefined), undefined);
+});
+
+test("Zeitspannen über Mitternacht", () => {
+	assert.equal(timeBetween(86390, 20), 30);
+	assert.equal(timeBetween(20, 86390), -30);
+});
+
+describe("Verspätung", () => {
+	const delay = (time: string, lat: number | undefined, mission?: Partial<RawMission>) =>
+		at(new TripTracker(), time, lat, mission).trip?.delay;
+
+	test("vor der ersten Abfahrt pünktlich, danach zu spät", () => {
+		assert.equal(delay("07:55:00", 52.5), 0);
+		assert.equal(delay("08:01:10", 52.5), 70);
+	});
+	test("am Zwischenhalt: zu früh, Standzeit, zu spät", () => {
+		assert.equal(delay("08:01:00", 52.51), -60);
+		assert.equal(delay("08:02:30", 52.51), 0);
+		assert.equal(delay("08:04:15", 52.51), 75);
+	});
+	test("unterwegs nach Streckenanteil", () => {
+		assert.equal(delay("08:01:00", 52.505), 0);
+		assert.equal(delay("08:03:15", 52.505), 135);
+		assert.equal(delay("08:00:30", 52.505), -30);
+	});
+	test("ohne Position nur, was sicher überfällig ist", () => {
+		assert.equal(delay("08:01:00", undefined), undefined);
+		assert.equal(delay("08:02:40", undefined), 40);
+	});
+	test("bleibt nach Ankunft an der Endstation stehen", () => {
+		const tracker = new TripTracker();
+		const mission = { NextStopIndex: 3, LastStopReachedIndex: 2 };
+		assert.equal(at(tracker, "08:08:00", 52.53, mission).trip?.delay, 60);
+		const later = at(tracker, "08:20:00", 52.53, mission).trip!;
+		assert.equal(later.delay, 60);
+		assert.equal(later.stopsLeft, 0);
+	});
+});
+
+test("Haltestelle: am Halt, unterwegs und ohne Halt durchgefahren", () => {
+	const tracker = new TripTracker();
+	const show = (time: string, lat: number) => {
+		const trip = at(tracker, time, lat).trip!;
+		return [trip.stop, trip.atStop, trip.stopsLeft];
+	};
+	assert.deepEqual(show("08:00:00", 52.5), ["Anfang", true, 3]);
+	assert.deepEqual(show("08:01:00", 52.505), ["Markt", false, 3]);
+	assert.deepEqual(show("08:02:00", 52.51), ["Markt", true, 2]);
+	// Das Spiel meldet weiter Halt 1 als nächsten, der Bus ist aber schon vorbei.
+	assert.deepEqual(show("08:03:30", 52.515), ["Brücke", false, 2]);
+});
+
+test("Eine neue Fahrt beginnt wieder von vorn", () => {
+	const tracker = new TripTracker();
+	at(tracker, "08:06:00", 52.525, { NextStopIndex: 3 });
+	const again = Stops.map((s) => ({ ...s, DepartureTime: s.DepartureTime.replace("T08", "T09") }));
+	assert.equal(at(tracker, "09:00:00", 52.5, { Stops: again }).trip?.stop, "Anfang");
+});
+
+test("Indexwerte als Text, Hauptmenü und fehlende Daten", () => {
+	assert.equal(at(new TripTracker(), "08:03:30", 52.515, { NextStopIndex: "2" }).trip?.stop, "Brücke");
+	const tracker = new TripTracker();
+	assert.deepEqual(tracker.update({ world: { IsInMainMenu: "true", DateTime: "2026-05-04T08:00:00" } }), {});
+	assert.deepEqual(tracker.update({ world: { DateTime: "2026-05-04T08:00:00" } }), { clock: 28800 });
+	assert.deepEqual(tracker.update({}), { clock: undefined });
+	assert.equal(at(tracker, "08:00:00", 52.5, { Stops: [{}, {}] }).trip?.stop, "Unbekannt");
+});
