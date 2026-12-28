@@ -46,7 +46,7 @@
 
 		<h2>Verspätung unterwegs</h2>
 		<label for="delay-at">Die Tasten Verspätung und Abfahrt zeigen</label>
-		<select id="delay-at">
+		<select id="delay-at" disabled>
 			<option value="now">Verspätung in diesem Moment</option>
 			<option value="arrival">Voraussichtliche Verspätung am nächsten Halt</option>
 		</select>
@@ -112,6 +112,7 @@
 					status = await plugin.status();
 					if (first) {
 						$("delay-at").value = status.delayAt;
+						$("delay-at").disabled = false;
 						input.placeholder = status.defaultAddress;
 						if (!input.value && status.address !== status.defaultAddress) input.value = status.address;
 					}

@@ -6,8 +6,6 @@ import { dirname, join } from "node:path";
 const SCRIPT = join(dirname(process.argv[1] ?? "."), "../settings/window.py");
 let current: ChildProcess | undefined;
 
-process.on("exit", () => current?.kill());
-
 /** Öffnet das Fenster. Ergibt `false`, wenn das auf diesem Rechner nicht geht. */
 export function openWindow(url: string): Promise<boolean> {
 	if (process.platform !== "linux") return Promise.resolve(false);
@@ -16,7 +14,8 @@ export function openWindow(url: string): Promise<boolean> {
 	const child = spawn("python3", [SCRIPT], { stdio: ["pipe", "pipe", "inherit"] });
 	current = child;
 	child.stdin.on("error", () => {});
-	child.stdin.end(`${url}\n`);
+	// Der Kanal bleibt offen: Reißt er ab, weil das Plugin endet, schließt sich das Fenster.
+	child.stdin.write(`${url}\n`);
 	return new Promise((resolve) => {
 		child.stdout.once("data", () => resolve(true));
 		child.once("error", () => resolve(false));

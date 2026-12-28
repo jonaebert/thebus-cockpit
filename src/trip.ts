@@ -242,6 +242,8 @@ export class TripTracker {
 		this.#ahead = 0;
 		this.#touched = -1;
 		this.#finalDelay = undefined;
+		// Das gelernte Tempo bleibt, der angefangene Abschnitt gehört aber zur alten Fahrt.
+		this.#pace.update(undefined, Infinity, 0);
 	}
 
 	#locate(stops: Stop[], reported: number, bus: GeoPoint | undefined, clock: number | undefined): Trip {

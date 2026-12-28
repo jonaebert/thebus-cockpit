@@ -2,12 +2,13 @@
 
 OpenDeck kann von der Plugin-Verwaltung aus kein Fenster öffnen. OpenDeck braucht unter Linux aber
 selbst GTK und WebKitGTK, deshalb genügt hier das ohnehin vorhandene Python ohne Zusatzpakete.
-Die Adresse kommt über die Standardeingabe, damit sie nicht in der Prozessliste steht.
+Die Adresse kommt über die Standardeingabe, damit sie nicht in der Prozessliste steht. Endet das Plugin, reißt die Standardeingabe ab und das Fenster schließt sich.
 """
 
 import ctypes
 import os
 import sys
+import threading
 
 # Mit manchen Grafiktreibern bleibt das Fenster sonst leer.
 os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
@@ -60,5 +61,13 @@ function(gobject, "g_signal_connect_data", ctypes.c_ulong, pointer, text, CALLBA
 )
 function(gtk, "gtk_widget_show_all", None, pointer)(window)
 function(gtk, "gtk_window_present", None, pointer)(window)
+
+
+def close_with_plugin():
+    sys.stdin.read()
+    os._exit(0)
+
+
+threading.Thread(target=close_with_plugin, daemon=True).start()
 print("offen", flush=True)
 gtk.gtk_main()

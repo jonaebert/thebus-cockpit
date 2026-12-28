@@ -159,6 +159,13 @@ describe("Voraussichtliche Verspätung am nächsten Halt", () => {
 		const way = drive("08:04:00", 75, 60);
 		assert.ok(way[95]!.arrival - way[40]!.arrival >= 50);
 	});
+	test("eine neue Fahrt zählt nicht als gefahrene Strecke", () => {
+		const other = Stops.map((s) => ({ ...s, StopName: `${s.StopName} 2` }));
+		const fresh = at(new TripTracker(), "08:01:00", 52.508, { Stops: other }).trip!.delayAtArrival;
+		const tracker = new TripTracker();
+		at(tracker, "08:00:50", 52.501);
+		assert.equal(at(tracker, "08:01:00", 52.508, { Stops: other }).trip!.delayAtArrival, fresh);
+	});
 	test("am Halt gilt die Verspätung bei der Abfahrt", () => {
 		const trip = at(new TripTracker(), "08:04:10", 52.51).trip!;
 		assert.deepEqual([trip.delay, trip.delayAtArrival], [70, 70]);

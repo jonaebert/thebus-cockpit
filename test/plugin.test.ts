@@ -49,7 +49,7 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 		chmodSync(join(fake, "python3"), 0o755);
 	};
 	const windowUrl = join(fake, "url");
-	fakePython(`read url; echo "$url" >> "${windowUrl}"; echo offen; exec sleep 30`);
+	fakePython(`read url; echo "$url" >> "${windowUrl}"; echo offen; exec cat > /dev/null`);
 
 	const deck = new WebSocketServer({ port: 0, host: "127.0.0.1" });
 	await once(deck, "listening");
