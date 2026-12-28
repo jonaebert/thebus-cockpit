@@ -1,6 +1,6 @@
 {
 	"name": "thebus-cockpit",
-	"version": "0.0.0",
+	"version": "0.14.2",
 	"private": true,
 	"description": "Stream-Deck-Plugin für The Bus, für die Stream-Deck-Software und OpenDeck",
 	"license": "MIT",
@@ -11,6 +11,7 @@
 		"node": ">=22.18"
 	},
 	"scripts": {
+		"version": "node scripts/sync-version.mjs",
 		"glyphs": "node scripts/glyphs.mjs",
 		"build": "npm run glyphs && node scripts/build.mjs",
 		"check": "tsc",

@@ -8,9 +8,11 @@ import { writeIcons } from "./icons.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const manifest = JSON.parse(readFileSync(join(root, "plugin/manifest.json"), "utf8"));
-// Die Version steht nirgends im Quellcode: Beim Release kommt sie aus dem Git-Tag, z. B. „0.2.6“.
-const version = (process.env.VERSION || "0.0.0").replace(/^v/, "");
+// Die Version steht in der package.json. Beim Release muss der Git-Tag dazu passen.
+const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`„${version}“ ist keine Version der Form 1.2.3`);
+const tag = process.env.VERSION;
+if (tag && tag !== version) throw new Error(`Der Tag „${tag}“ passt nicht zur Version ${version} in der package.json`);
 // Elgato verlangt vier Stellen.
 manifest.Version = `${version}.0`;
 

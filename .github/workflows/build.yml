@@ -12,7 +12,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      # Bei einem Tag landet dessen Version im Plugin, sonst bleibt es bei 0.0.0.
+      # Bei einem Tag muss dessen Name zur Version in der package.json passen.
       VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
     steps:
       - uses: actions/checkout@v7

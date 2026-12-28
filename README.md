@@ -126,10 +126,11 @@ npm run preview  # erneuert docs/vorschau.png
 
 ## Neue Version veröffentlichen
 
-1. Beschreibe die Änderungen in `CHANGELOG.md` unter der neuen Versionsnummer. Ohne Eintrag erstellt GitHub die Beschreibung selbst.
-2. Setze einen Tag: `git tag 0.3.0 && git push origin 0.3.0`. Alternativ legst du auf GitHub unter **Releases** ein neues Release mit diesem Tag an. Der Tag hat die Form `x.x.x` ohne `v`.
+1. Setze die Nummer mit `npm version 1.2.3 --no-git-tag-version`. Das ändert `package.json`, `package-lock.json` und `plugin/manifest.json`.
+2. Beschreibe die Änderungen in `CHANGELOG.md` unter derselben Nummer. Ein Test prüft, dass alle Stellen übereinstimmen.
+3. Ist alles auf `main`, leg auf GitHub unter **Releases** ein neues Release mit dieser Nummer als Tag an. Der Tag hat die Form `x.x.x` ohne `v`.
 
-GitHub testet und baut das Plugin, übernimmt die Versionsnummer aus dem Tag und hängt die `.streamDeckPlugin`-Datei an das Release. Ist die Beschreibung leer, kommt sie aus der `CHANGELOG.md`. Im Quellcode muss dafür keine Version geändert werden.
+GitHub testet und baut das Plugin und hängt die `.streamDeckPlugin`-Datei an das Release. Passt der Tag nicht zur Version im Quellcode, bricht der Build ab. Ist die Beschreibung leer, kommt sie aus der `CHANGELOG.md`.
 
 ## Lizenz
 
