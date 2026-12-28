@@ -43,6 +43,17 @@ const ACTIONS = {
 	ramp: stroke("M4 20V4h6v11l11 5H4"),
 	light: stroke("M12 4v3M5 14a7 6 0 0114 0zM12 17v3M7 17l-2 2M17 17l2 2"),
 	driverlight: `<circle cx="12" cy="15" r="6" stroke="#fff" stroke-width="2"/>` + stroke("M6 15h12M12 15v6M12 3v3M6 5l2 2M18 5l-2 2"),
+	headlight: stroke("M13 6c5 0 7 3 7 6s-2 6-7 6zM10 7L4 10M10 11l-6 3M10 15l-6 3"),
+	highbeam: stroke("M13 6c5 0 7 3 7 6s-2 6-7 6zM10 8H3M10 12H3M10 16H3"),
+	fog: stroke("M14 6c5 0 7 3 7 6s-2 6-7 6zM11 8H4M11 12H4M11 16H4M8 5q3 3.5 0 7t0 7"),
+	wiper: stroke("M3 11q9-9 18 0M12 19l6-9"),
+	engine: stroke("M8 6h6M11 6v3M6 9h10l3 3h2v7h-2l-3 2H9l-3-3V9M2 11v6M2 14h4"),
+	gear: stroke("M6 5v14M12 5v14M18 5v7M6 12h12"),
+	aircon: stroke("M12 3v18M4 7.5l16 9M4 16.5l16-9"),
+	temperature: stroke("M10 14V5a2 2 0 014 0v9a4 4 0 11-4 0z"),
+	custom: `<rect x="3" y="8" width="18" height="8" rx="4" stroke="#fff" stroke-width="2"/><circle cx="16" cy="12" r="2.6" fill="#fff"/>`,
+	fuel: stroke("M5 21V4h9v17M3 21h13M5 10h9M14 8l5 3v7a1.5 1.5 0 01-3 0v-3h-2"),
+	passengers: `<circle cx="12" cy="7" r="3.5" stroke="#fff" stroke-width="2"/>` + stroke("M5 21v-2a7 7 0 0114 0v2"),
 };
 
 export function writeIcons(directory) {

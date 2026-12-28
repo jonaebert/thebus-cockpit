@@ -2,9 +2,9 @@
 	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
 	"UUID": "de.jonaebert.thebus",
 	"Name": "Cockpit für The Bus",
-	"Version": "0.14.3.0",
+	"Version": "0.15.0.0",
 	"Author": "Jona Ebert",
-	"Description": "The Bus auf deinen Tasten: Fahrplan, Navi, Tempolimit und Haltewunsch ablesen, Türen, Bremsen, Blinker, Kneeling, Rampe und Licht bedienen.",
+	"Description": "The Bus auf deinen Tasten: Fahrplan, Navi, Tempolimit und Haltewunsch ablesen, Türen, Bremsen, Blinker, Kneeling, Rampe, Licht, Wischer, Motor, Gänge und Klima bedienen.",
 	"URL": "https://github.com/jonaebert/thebus-cockpit",
 	"Icon": "images/plugin",
 	"Category": "The Bus",
@@ -170,6 +170,94 @@
 			"Icon": "images/driverlight",
 			"Controllers": ["Keypad"],
 			"States": [{ "Image": "images/driverlight-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.headlight",
+			"Name": "Fahrlicht",
+			"Tooltip": "Schaltet Stand- und Abblendlicht und zeigt die Stufe.",
+			"Icon": "images/headlight",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/headlight-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.highbeam",
+			"Name": "Fernlicht",
+			"Tooltip": "Schaltet das Fernlicht oder gibt Lichthupe, solange du drückst.",
+			"Icon": "images/highbeam",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/highbeam-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.fog",
+			"Name": "Nebellicht",
+			"Tooltip": "Schaltet Nebellicht oder Nebelschlussleuchte.",
+			"Icon": "images/fog",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/fog-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.wiper",
+			"Name": "Wischer",
+			"Tooltip": "Schaltet die Scheibenwischer und zeigt die Stufe.",
+			"Icon": "images/wiper",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/wiper-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.engine",
+			"Name": "Motor",
+			"Tooltip": "Startet den Motor oder stellt ihn ab. Während der Fahrt erst beim zweiten Druck.",
+			"Icon": "images/engine",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/engine-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.gear",
+			"Name": "Gang",
+			"Tooltip": "Legt D, N oder R ein und zeigt den eingelegten Gang.",
+			"Icon": "images/gear",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/gear-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.aircon",
+			"Name": "Klima",
+			"Tooltip": "Schaltet die Klimaanlage an oder aus.",
+			"Icon": "images/aircon",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/aircon-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.temperature",
+			"Name": "Temperatur",
+			"Tooltip": "Stellt die Temperatur wärmer oder kälter.",
+			"Icon": "images/temperature",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/temperature-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.custom",
+			"Name": "Freier Schalter",
+			"Tooltip": "Ein beliebiger Schalter des Busses, an der Taste wählbar.",
+			"Icon": "images/custom",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/custom-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.fuel",
+			"Name": "Tank oder Akku",
+			"Tooltip": "Füllstand von Tank oder Akku.",
+			"Icon": "images/fuel",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/fuel-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.passengers",
+			"Name": "Fahrgäste",
+			"Tooltip": "Belegte Sitzplätze.",
+			"Icon": "images/passengers",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/passengers-key", "ShowTitle": false }]
 		}
 	]
 }
