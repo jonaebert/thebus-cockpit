@@ -70,6 +70,8 @@ function nearest(line: Point[], to: Point, from = 0): Nearest | undefined {
 export class Roadmap {
 	#origin: GeoPoint;
 	#lanes = new Map<number, Point[]>();
+	/** Umrisse der Fahrspuren, einmal beim Laden berechnet: `near` läuft jede Sekunde. */
+	#bounds: [lane: Point[], minX: number, maxX: number, minY: number, maxY: number][];
 
 	constructor(raw: RawRoadmap | undefined) {
 		const lines = Object.values(raw?.features ?? []).map((feature, index) => {
@@ -87,6 +89,11 @@ export class Roadmap {
 		for (const { id, points } of lines) {
 			if (points.length > 1) this.#lanes.set(id, points.map(([lon, lat]) => this.toMetres([lat, lon])));
 		}
+		this.#bounds = [...this.#lanes.values()].map((lane) => {
+			let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
+			for (const [x, y] of lane) [minX, maxX, minY, maxY] = [Math.min(minX, x), Math.max(maxX, x), Math.min(minY, y), Math.max(maxY, y)];
+			return [lane, minX, maxX, minY, maxY];
+		});
 	}
 
 	get size(): number {
@@ -100,11 +107,10 @@ export class Roadmap {
 
 	/** Fahrspuren, die in das Quadrat um `center` hineinreichen. */
 	near(center: Point): Point[][] {
-		return [...this.#lanes.values()].filter((lane) => {
-			const xs = lane.map((p) => p[0] - center[0]);
-			const ys = lane.map((p) => p[1] - center[1]);
-			return Math.min(...xs) < VIEW && Math.max(...xs) > -VIEW && Math.min(...ys) < VIEW && Math.max(...ys) > -VIEW;
-		});
+		const [cx, cy] = center;
+		return this.#bounds
+			.filter(([, minX, maxX, minY, maxY]) => minX - cx < VIEW && maxX - cx > -VIEW && minY - cy < VIEW && maxY - cy > -VIEW)
+			.map(([lane]) => lane);
 	}
 
 	/** Verbindet die Fahrspuren der Route zu einer Linie. */

@@ -26,11 +26,6 @@ export interface Bus {
 	stopRequest?: "none" | "stop" | "wheelchair";
 }
 
-interface RawButton {
-	Name?: unknown;
-	State?: unknown;
-}
-
 /** Feld ohne Rücksicht auf Groß- und Kleinschreibung. */
 export function field(object: unknown, name: string): unknown {
 	return entries(object).find(([key]) => key.toLowerCase() === name)?.[1];
@@ -83,11 +78,10 @@ function stopRequest(raw: RawVehicle): Bus["stopRequest"] {
 		.map(([name, value]) => ({ name: name.toLowerCase().replace(/[^a-z]/g, ""), on: isOn(value) }))
 		.filter(({ name }) => name.includes("stoprequest") && !name.includes("reset"));
 	const doors = entries(raw.Doors)
-		.map(([, door]) => (door as { StopRequest?: unknown } | null)?.StopRequest)
+		.map(([, door]) => field(door, "stoprequest"))
 		.filter((value) => value !== undefined);
 	const wheelchairButton = entries(raw.Buttons).some(([, value]) => {
-		const { Name, State } = (value ?? {}) as RawButton;
-		return /wheelchair ?request/i.test(String(Name)) && /^(secondary|on|true)$/i.test(String(State));
+		return /wheelchair ?request/i.test(String(field(value, "name"))) && /^(secondary|on|true)$/i.test(String(field(value, "state")));
 	});
 	const lit = new Set(entries(raw.AllLamps).filter(([, value]) => isOn(value)).map(([name]) => name));
 	const specialButton = [...lit].some((name) => name.includes("RequestButtonSpecial") && lit.has(name.replace("Special", "")));
