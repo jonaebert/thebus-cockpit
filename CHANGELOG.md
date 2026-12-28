@@ -5,6 +5,7 @@ Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle
 ## 0.6.1
 
 - MAN: Links und rechts gesperrt waren vertauscht.
+- Entsperren bei offener Tür öffnet in der Anzeige keinen Flügel mehr.
 
 ## 0.6.0
 

@@ -14,6 +14,8 @@ export interface Control {
 	locked?: Wing[];
 	/** Flügel, die offen stehen. Nur bei offener Tür in Bussen, die Sperren je Flügel melden. */
 	wings?: Wing[];
+	/** Der Weg der Tür belegt, dass wirklich beide Flügel offen sind. */
+	bothOpen?: boolean;
 }
 
 export type Wing = "left" | "right";
@@ -101,7 +103,8 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 	if (front?.on && (combined || WINGS.some((wing) => buttonWith(lockAction(wing))))) {
 		// Der Weg der Tür steht bei 0,5, wenn nur ein Flügel offen ist, und bei 1, wenn beide offen sind.
 		const progress = doors.find(({ name }) => DOORS[0]!.name.test(name))?.progress ?? 0;
-		front.wings = progress > 0.6 ? [...WINGS] : WINGS.filter((wing) => !locked.includes(wing));
+		if (progress > 0.6) front.bothOpen = true;
+		front.wings = front.bothOpen ? [...WINGS] : WINGS.filter((wing) => !locked.includes(wing));
 	}
 
 	const add = (kind: Exclude<ControlKind, "door">, on: boolean | undefined, events: string[]) => {
@@ -150,8 +153,8 @@ export class WingMemory {
 		if (vehicle !== this.#vehicle || !front?.wings) this.#wings = undefined;
 		this.#vehicle = vehicle;
 		if (!front?.wings) return;
-		// Stehen beide offen, ist es eindeutig.
-		if (!this.#wings || front.wings.length === WINGS.length) this.#wings = front.wings;
+		// Nur der Weg der Tür darf den gemerkten Stand ändern, Entsperren allein öffnet keinen Flügel.
+		if (!this.#wings || front.bothOpen) this.#wings = front.wings;
 		front.wings = this.#wings;
 	}
 }
