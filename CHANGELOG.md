@@ -2,6 +2,10 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.3.1
+
+- Die Diagnose enthält die Fahrzeugdaten auch dann, wenn beim Kopieren keine Bus-Taste sichtbar ist.
+
 ## 0.3.0
 
 - Neue Tasten, die den Bus bedienen: Tür 1 bis 4, Türfreigabe, Feststellbremse, Haltestellenbremse, Blinker links und rechts, Warnblinker.

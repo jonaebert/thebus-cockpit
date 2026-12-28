@@ -263,10 +263,17 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	const save = (request: object) => fetch(`${openedUrl}save`, { method: "POST", body: JSON.stringify(request) });
 	const post = (address: string) => save({ request: "saveAddress", address });
 	assert.match(await (await fetch(openedUrl)).text(), /Telemetrie-Adresse/);
-	const status = (await (await fetch(`${openedUrl}status`)).json()) as { connection: { trip: Trip }; raw: unknown };
+	type Status = { connection: { trip: Trip }; raw: { vehicle?: unknown } };
+	let status!: Status;
+	// Nur die Uhr ist sichtbar. Für die Diagnose kommen die Fahrzeugdaten trotzdem dazu.
+	for (const end = Date.now() + 8000; !status?.raw.vehicle; await new Promise((r) => setTimeout(r, 100))) {
+		assert.ok(Date.now() < end, "Der Diagnose fehlen die Fahrzeugdaten");
+		status = (await (await fetch(`${openedUrl}status`)).json()) as Status;
+	}
 	assert.equal(status.connection.trip.delay, 135);
 	const lastAction = { control: "warning", events: [], answers: [] };
-	assert.deepEqual(status.raw, { world: answers["/world"], player: answers["/player"], mission: answers["/mission"], lastAction });
+	const { vehicle: _, ...rest } = status.raw;
+	assert.deepEqual(rest, { world: answers["/world"], player: answers["/player"], mission: answers["/mission"], lastAction });
 	assert.equal((await fetch(new URL("/status", openedUrl))).status, 404, "ohne geheimen Pfad kein Zugriff");
 	assert.deepEqual(await (await post("kaputt!")).json(), {});
 	assert.equal(saved, undefined);

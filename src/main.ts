@@ -40,7 +40,8 @@ const telemetry = new Telemetry(DEFAULT_ADDRESS, () => keys.forEach((key, contex
 const updateActivity = () => {
 	const shown = new Set([...keys.values()].map((key) => key.kind));
 	telemetry.setNavi(shown.has("navi"));
-	telemetry.setBus(shown.has("speed") || shown.has("request") || CONTROLS.some((kind) => shown.has(kind)));
+	// Für die Diagnose gehören die Fahrzeugdaten auch dazu, wenn gerade keine Bus-Taste zu sehen ist.
+	telemetry.setBus(settingsPage.isOpen || shown.has("speed") || shown.has("request") || CONTROLS.some((kind) => shown.has(kind)));
 	telemetry.setActive(keys.size > 0 || settingsPage.isOpen);
 };
 const settingsPage = new SettingsPage(telemetry, {
