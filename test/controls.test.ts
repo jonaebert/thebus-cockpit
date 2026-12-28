@@ -244,3 +244,17 @@ test("Eine Rampentaste wechselt die Richtung und vergisst sie beim Buswechsel", 
 	assert.equal(next("a").title, "Rampe ein");
 	assert.deepEqual(next("b").events, ["ElectricRampOut"]);
 });
+
+test("eCitaro: Die Rampentaste folgt der Lampe im Bus", () => {
+	const ramp = (State1: number) => {
+		const controls = read({
+			Buttons: [button("WheelchairRamp", "Primary", "ElectricRampIn", "ElectricRampOut")],
+			AllLamps: { "ButtonLight WheelchairRamp State1": State1, "ButtonLight WheelchairRamp State2": 0 },
+		});
+		const memory = new RampMemory();
+		memory.apply(controls, "bus");
+		return select(controls, "ramp")!;
+	};
+	assert.deepEqual([ramp(1).on, ramp(1).events], [true, ["ElectricRampIn"]]);
+	assert.deepEqual([ramp(0).on, ramp(0).events], [false, ["ElectricRampOut"]]);
+});

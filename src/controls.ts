@@ -129,7 +129,8 @@ function lit(raw: RawVehicle, names: RegExp, above = 0): boolean | undefined {
 	return found.length ? found.some(([, value]) => (number(value) ?? Number(isOn(value))) > above) : undefined;
 }
 
-const rampStep = (out: boolean): Control => ({
+const rampStep = (out: boolean, on?: boolean): Control => ({
+	...(on !== undefined && { on }),
 	events: [out ? "ElectricRampOut" : "ElectricRampIn"],
 	hold: true,
 	direction: out ? "out" : "in",
@@ -137,8 +138,8 @@ const rampStep = (out: boolean): Control => ({
 });
 
 /**
- * Die Busse melden nicht belegbar, ob die Rampe draußen ist. Damit eine Taste beide Richtungen
- * kann, merkt sich das Plugin, was es zuletzt geschickt hat.
+ * Meldet der Bus nicht, ob die Rampe draußen ist, merkt sich das Plugin, was es zuletzt geschickt
+ * hat. So kann eine Taste trotzdem beide Richtungen.
  */
 export class RampMemory {
 	#vehicle: string | undefined;
@@ -147,7 +148,8 @@ export class RampMemory {
 	apply(controls: Controls | undefined, vehicle: string): void {
 		if (vehicle !== this.#vehicle) this.#out = false;
 		this.#vehicle = vehicle;
-		if (controls?.ramp?.toggle) controls.ramp.toggle = rampStep(!this.#out);
+		const toggle = controls?.ramp?.toggle;
+		if (toggle && toggle.on === undefined) controls.ramp!.toggle = rampStep(!this.#out);
 	}
 
 	/** Eine Rampentaste wurde betätigt. */
@@ -181,7 +183,11 @@ function readComfort(raw: RawVehicle, buttons: Button[], actions: Set<string>, c
 
 	const out = single("ElectricRampOut");
 	const back = single("ElectricRampIn");
-	const ramp = group({ toggle: out && back ? rampStep(true) : undefined, out, in: back });
+	// Im eCitaro leuchtet diese Lampe bei ausgefahrener Rampe.
+	const extended = lit(raw, /^buttonlightwheelchairrampstate$/) === undefined ? undefined : entries(raw.AllLamps).some(
+		([name, value]) => /wheelchairramp state ?1$/i.test(name) && (number(value) ?? 0) > 0.5,
+	);
+	const ramp = group({ toggle: out && back ? rampStep(!extended, extended) : undefined, out, in: back });
 	if (ramp) controls.ramp = ramp;
 
 	const lamps = lit(raw, /^(interiorlights(dimmed|bright)?|passengerlights(left|right)?|lightinterior(lower|upper)deck|interior(front|rear))$/);
