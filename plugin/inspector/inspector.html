@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="de">
+	<head>
+		<meta charset="utf-8" />
+		<title>Fahrplan für The Bus</title>
+		<style>
+			:root { color-scheme: dark; font: 14px/1.4 system-ui, sans-serif; color: #e8ecf3; }
+			body { margin: 0; padding: 12px; display: grid; gap: 14px; max-width: 420px; }
+			section { display: grid; gap: 12px; }
+			[hidden] { display: none; }
+			label { display: grid; gap: 4px; }
+			span { color: #a9b3c4; }
+			select, input { font: inherit; color: inherit; background: #1c212c; border: 1px solid #39414f; border-radius: 8px; padding: 7px 8px; min-width: 0; }
+			:is(select, input):focus-visible { outline: 2px solid #ffcf33; outline-offset: 1px; }
+			input::placeholder { color: #7d889a; }
+			input[aria-invalid="true"] { border-color: #ff7463; }
+			p { margin: 0; color: #a9b3c4; font-size: 12.5px; }
+			#address-error { color: #ff7463; }
+		</style>
+	</head>
+	<body>
+		<section id="delay" hidden>
+			<label>
+				<span>Pünktlich bei weniger als</span>
+				<select name="tolerance">
+					<option value="30">30 Sekunden Abweichung</option>
+					<option value="60" selected>1 Minute Abweichung</option>
+					<option value="120">2 Minuten Abweichung</option>
+					<option value="180">3 Minuten Abweichung</option>
+				</select>
+			</label>
+			<label>
+				<span>Anzeige</span>
+				<select name="format">
+					<option value="seconds" selected>Minuten und Sekunden</option>
+					<option value="minutes">Nur Minuten</option>
+				</select>
+			</label>
+			<p>Plus heißt zu spät, Minus zu früh.</p>
+		</section>
+		<section>
+			<label>
+				<span>Telemetrie-Adresse (gilt für alle Tasten)</span>
+				<input id="address" type="text" spellcheck="false" autocomplete="off" aria-describedby="address-error" />
+			</label>
+			<p id="address-error" role="alert" hidden>Diese Adresse ist ungültig und wurde nicht gespeichert. Beispiel: 192.168.1.20:37337</p>
+			<p>Leer lassen, wenn The Bus auf diesem Rechner läuft. Im Spiel muss die Telemetrie eingeschaltet sein.</p>
+		</section>
+		<script src="inspector.js"></script>
+	</body>
+</html>

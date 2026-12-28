@@ -9,7 +9,7 @@ const TIMEOUT = 2500;
 const TOLERATED_FAILURES = 2;
 
 export class Telemetry {
-	#base: string;
+	#address: string;
 	#onChange: (connection: Connection) => void;
 	#tracker = new TripTracker();
 	#timer: NodeJS.Timeout | undefined;
@@ -18,9 +18,21 @@ export class Telemetry {
 	#failures = 0;
 	current: Connection = { online: false };
 
-	constructor(base: string, onChange: (connection: Connection) => void) {
-		this.#base = base;
+	constructor(address: string, onChange: (connection: Connection) => void) {
+		this.#address = address;
 		this.#onChange = onChange;
+	}
+
+	/** Wechselt zu einem anderen Spiel. Bis zu dessen erster Antwort gilt es als nicht verbunden. */
+	setAddress(address: string): void {
+		if (address === this.#address) return;
+		this.#address = address;
+		this.#tracker = new TripTracker();
+		this.#failures = 0;
+		this.current = { online: false };
+		this.#onChange(this.current);
+		// Läuft gerade eine Abfrage, verwirft sie ihr Ergebnis und startet selbst die nächste.
+		this.setActive(this.#active);
 	}
 
 	setActive(active: boolean): void {
@@ -35,25 +47,31 @@ export class Telemetry {
 	async #poll(): Promise<void> {
 		this.#polling = true;
 		const started = Date.now();
+		const address = this.#address;
+		let connection: Connection | undefined;
 		try {
 			// Nacheinander, um den kleinen Webserver im Spiel nicht zu belasten.
-			const world = await this.#get<RawWorld>("world");
-			const player = await this.#get<RawPlayer>("player");
-			const mission = await this.#get<RawMission>("mission");
-			this.#failures = 0;
-			this.current = { online: true, ...this.#tracker.update({ world, player, mission }) };
+			const world = await this.#get<RawWorld>(address, "world");
+			const player = await this.#get<RawPlayer>(address, "player");
+			const mission = await this.#get<RawMission>(address, "mission");
+			if (address === this.#address) {
+				this.#failures = 0;
+				connection = { online: true, ...this.#tracker.update({ world, player, mission }) };
+			}
 		} catch {
-			if (++this.#failures > TOLERATED_FAILURES) this.current = { online: false };
+			if (address === this.#address && ++this.#failures > TOLERATED_FAILURES) connection = { online: false };
 		}
 		this.#polling = false;
+		if (connection) this.current = connection;
 		if (!this.#active) return;
+		if (address !== this.#address) return void this.#poll();
 		this.#onChange(this.current);
 		this.#timer = setTimeout(() => void this.#poll(), Math.max(100, POLL_EVERY - (Date.now() - started)));
 	}
 
 	/** Wirft nur, wenn das Spiel nicht erreichbar ist. Unbrauchbare Antworten ergeben `undefined`. */
-	async #get<T extends object>(path: string): Promise<T | undefined> {
-		const response = await fetch(`${this.#base}/${path}`, { signal: AbortSignal.timeout(TIMEOUT) });
+	async #get<T extends object>(address: string, path: string): Promise<T | undefined> {
+		const response = await fetch(`http://${address}/${path}`, { signal: AbortSignal.timeout(TIMEOUT) });
 		const body = await response.text();
 		if (!response.ok) return undefined;
 		try {

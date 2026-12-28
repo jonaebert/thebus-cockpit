@@ -1,10 +1,10 @@
 // Einstiegspunkt: verbindet OpenDeck (oder die Stream-Deck-Software) mit der Telemetrie des Spiels.
 import { WebSocket } from "ws";
+import { DEFAULT_ADDRESS, parseAddress, type GlobalSettings } from "./address.ts";
 import { Telemetry } from "./telemetry.ts";
 import { renderTile, TILES, type TileKind, type TileSettings } from "./tiles.ts";
 
 const ACTION_PREFIX = "de.jonaebert.thebus.";
-const GAME_URL = "http://127.0.0.1:37337";
 
 interface Key {
 	kind: TileKind;
@@ -17,7 +17,7 @@ interface DeckEvent {
 	event: string;
 	action?: string;
 	context?: string;
-	payload?: { settings?: TileSettings };
+	payload?: { settings?: TileSettings & GlobalSettings };
 }
 
 function argument(name: string): string {
@@ -31,7 +31,7 @@ function argument(name: string): string {
 
 const keys = new Map<string, Key>();
 const socket = new WebSocket(`ws://127.0.0.1:${argument("-port")}`);
-const telemetry = new Telemetry(GAME_URL, () => keys.forEach((key, context) => draw(context, key)));
+const telemetry = new Telemetry(DEFAULT_ADDRESS, () => keys.forEach((key, context) => draw(context, key)));
 
 function draw(context: string, key: Key): void {
 	const svg = renderTile(key.kind, telemetry.current, key.settings);
@@ -43,6 +43,10 @@ function draw(context: string, key: Key): void {
 
 function handle(message: DeckEvent): void {
 	const { event, context, action = "" } = message;
+	if (event === "didReceiveGlobalSettings") {
+		telemetry.setAddress(parseAddress(message.payload?.settings?.address) ?? DEFAULT_ADDRESS);
+		return;
+	}
 	if (!context) return;
 	if (event === "willAppear") {
 		const kind = action.slice(ACTION_PREFIX.length);
@@ -61,7 +65,11 @@ function handle(message: DeckEvent): void {
 	telemetry.setActive(keys.size > 0);
 }
 
-socket.on("open", () => socket.send(JSON.stringify({ event: argument("-registerEvent"), uuid: argument("-pluginUUID") })));
+socket.on("open", () => {
+	const uuid = argument("-pluginUUID");
+	socket.send(JSON.stringify({ event: argument("-registerEvent"), uuid }));
+	socket.send(JSON.stringify({ event: "getGlobalSettings", context: uuid }));
+});
 socket.on("message", (data) => {
 	try {
 		handle(JSON.parse(String(data)) as DeckEvent);

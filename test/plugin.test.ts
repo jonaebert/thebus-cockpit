@@ -54,11 +54,13 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	const images = new Map<string, string>();
 	let sent = 0;
 	let socket!: WebSocket;
+	let askedFor: string | undefined;
 	const registered = new Promise<Record<string, unknown>>((resolve) =>
 		deck.on("connection", (connection) => {
 			socket = connection;
 			connection.on("message", (data) => {
 				const message = JSON.parse(String(data));
+				if (message.event === "getGlobalSettings") return void (askedFor = message.context);
 				if (message.event !== "setImage") return resolve(message);
 				sent++;
 				images.set(message.context, decodeURIComponent(message.payload.image.replace("data:image/svg+xml,", "")));
@@ -101,6 +103,21 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	await stopGame();
 	await shows("delay", renderTile("delay", { online: false }));
 	await startGame();
+	await shows("clock", renderTile("clock", driving));
+
+	assert.equal(askedFor, "de.jonaebert.thebus.sdPlugin", "fragt beim Start nach der gespeicherten Adresse");
+	const otherGame = createServer((request, response) => {
+		response.end(JSON.stringify(request.url === "/world" ? { DateTime: "2026-05-04T21:45:30" } : {}));
+	});
+	otherGame.listen(0, "127.0.0.1");
+	await once(otherGame, "listening");
+	t.after(() => otherGame.close());
+	const setAddress = (address: string) =>
+		socket.send(JSON.stringify({ event: "didReceiveGlobalSettings", payload: { settings: { address } } }));
+	setAddress(`127.0.0.1:${(otherGame.address() as AddressInfo).port}`);
+	await shows("clock", renderTile("clock", { online: true, clock: 78330 }));
+	await shows("delay", renderTile("delay", { online: true }));
+	setAddress("");
 	await shows("clock", renderTile("clock", driving));
 
 	for (const kind of ["delay", "stop", "departure", "clock", "destination"] as const) send("willDisappear", kind);
