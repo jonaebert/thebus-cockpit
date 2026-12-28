@@ -51,7 +51,7 @@ test("Ohne Fahrzeugdaten gibt es keinen Bus", () => {
 	assert.deepEqual(pickVehicle({ Speed: 1, Buttons: [{ Name: "Horn" }, { Name: "WheelchairRamp" }, null] } as object), {
 		VehicleModel: undefined, Speed: 1, AllowedSpeed: undefined, Doors: undefined, AllLamps: undefined,
 		Buttons: [{ Name: "WheelchairRamp" }], Fields: ["Speed", "Buttons"],
-		FixingBrake: undefined, IndicatorState: undefined, WarningLights: undefined,
+		FixingBrake: undefined, IndicatorState: undefined, WarningLights: undefined, Wheels: undefined,
 	});
 	assert.equal(readBus(pickVehicle({ Speed: 0, doors: [{ StopRequest: "true" }] } as object))?.stopRequest, "stop");
 });
