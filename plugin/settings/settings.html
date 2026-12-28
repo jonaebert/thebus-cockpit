@@ -139,8 +139,12 @@
 			$("copy").addEventListener("click", async () => {
 				const text = JSON.stringify(status, null, "\t");
 				try {
-					// Innerhalb von OpenDeck kann die moderne Zwischenablage gesperrt sein.
-					await navigator.clipboard.writeText(text).catch(() => copyBySelection(text));
+					// Innerhalb von OpenDeck kann die moderne Zwischenablage gesperrt sein oder fehlen.
+					try {
+						await navigator.clipboard.writeText(text);
+					} catch {
+						copyBySelection(text);
+					}
 					$("copied").textContent = "Kopiert. Du kannst die Diagnose jetzt einfügen.";
 				} catch {
 					$("copied").textContent = "Kopieren hat nicht geklappt.";
