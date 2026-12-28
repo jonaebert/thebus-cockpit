@@ -11,6 +11,8 @@ export interface RawVehicle {
 	FixingBrake?: unknown;
 	IndicatorState?: unknown;
 	WarningLights?: unknown;
+	/** Räder mit Lage und Federweg, für die Anzeige beim Absenken. */
+	Wheels?: unknown;
 	/** Alle Feldnamen der Antwort, nur für die Diagnose. */
 	Fields?: string[];
 }
@@ -55,6 +57,7 @@ export function pickVehicle(raw: RawVehicle | undefined): RawVehicle | undefined
 		FixingBrake: fields.get("fixingbrake"),
 		IndicatorState: fields.get("indicatorstate"),
 		WarningLights: fields.get("warninglights"),
+		Wheels: fields.get("wheels"),
 		Fields: Object.keys(raw!),
 	};
 }

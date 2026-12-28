@@ -2,6 +2,11 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.12.0
+
+- Im Mercedes eCitaro zeigen die Tasten „Absenken“ und „Anheben“, ob der Bus unten oder oben ist. Das Plugin liest das am Federweg ab.
+- Das automatische Kneeling wird im eCitaro nicht mehr verkehrt herum angezeigt.
+
 ## 0.11.1
 
 - Im Mercedes eCitaro liest die Rampentaste aus dem Spiel, ob die Rampe draußen ist.

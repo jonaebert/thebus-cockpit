@@ -158,6 +158,27 @@ export class RampMemory {
 	}
 }
 
+/** So viel tiefer federt die Türseite im Mittel ein, wenn der Bus abgesenkt ist. */
+const KNEEL_TILT = 0.8;
+
+/**
+ * Der Kneeling-Schalter des eCitaro steht abgesenkt und angehoben gleich. Ablesen lässt es sich am
+ * Federweg: Abgesenkt ist er rechts (Y positiv) rund 1,5 größer als links, sonst fast gleich.
+ * Beim Fahren neigt sich der Bus auch in Kurven, deshalb zählt dann nichts als abgesenkt.
+ */
+function kneeled(raw: RawVehicle): boolean | undefined {
+	if (raw.VehicleModel !== "eCitybus") return undefined;
+	const sides: [number[], number[]] = [[], []];
+	for (const [, wheel] of entries(raw.Wheels)) {
+		const y = number(field(field(wheel, "location"), "y"));
+		const travel = number(field(wheel, "currentsuspension"));
+		if (y !== undefined && travel !== undefined) sides[y > 0 ? 1 : 0].push(travel);
+	}
+	if (!sides[0].length || !sides[1].length) return undefined;
+	const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+	return Math.abs(number(raw.Speed) ?? 0) < 1 && mean(sides[1]) - mean(sides[0]) > KNEEL_TILT;
+}
+
 /** Kneeling, Rampe und Licht. Die Aktionsnamen stammen aus Aufzeichnungen von fünf Bussen. */
 function readComfort(raw: RawVehicle, buttons: Button[], actions: Set<string>, controls: Controls): void {
 	const held = (events: string[], on?: boolean, title?: string): Control => ({
@@ -170,14 +191,16 @@ function readComfort(raw: RawVehicle, buttons: Button[], actions: Set<string>, c
 	const group = <T extends object>(parts: T) => (Object.values(parts).some(Boolean) ? parts : undefined);
 	const single = (name: string, on?: boolean) => (actions.has(name) ? held([name], on) : undefined);
 
-	// Der Kneeling-Schalter federt zurück und sagt nichts über die Höhe des Busses.
+	// Der Kneeling-Schalter sagt nichts über die Höhe des Busses.
+	const low = kneeled(raw);
 	const auto = buttons.find(({ name }) => /auto(matic)? ?kneeling/i.test(name));
 	// Im eCitaro heißt die Aktion dazu „Pedestrians“, deshalb zählt der Name des Schalters.
 	const autoEvent = auto?.actions.find((name) => name !== "None");
 	const kneel = group({
-		down: single("KneelDown", lit(raw, /^ledkneeling$/, 0.5)),
-		up: single("KneelUp"),
-		auto: autoEvent ? held([autoEvent], switched(auto)) : undefined,
+		down: single("KneelDown", lit(raw, /^ledkneeling$/, 0.5) ?? low),
+		up: single("KneelUp", low),
+		// Im eCitaro meldet der Schalter genau das Gegenteil, die Lampe stimmt.
+		auto: autoEvent ? held([autoEvent], lit(raw, /^buttonlightautomatickneeling$/, 0.5) ?? switched(auto)) : undefined,
 	});
 	if (kneel) controls.kneel = kneel;
 

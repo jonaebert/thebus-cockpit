@@ -258,3 +258,21 @@ test("eCitaro: Die Rampentaste folgt der Lampe im Bus", () => {
 	assert.deepEqual([ramp(1).on, ramp(1).events], [true, ["ElectricRampIn"]]);
 	assert.deepEqual([ramp(0).on, ramp(0).events], [false, ["ElectricRampOut"]]);
 });
+
+test("eCitaro: Absenken am Federweg, automatisches Kneeling an der Lampe", () => {
+	const kneel = (left: number[], right: number[], Speed = 0, lamp = 1, State = "Off") => {
+		const wheel = (Y: number) => (CurrentSuspension: number) => ({ CurrentSuspension, Location: { X: 0, Y, Z: 0 } });
+		const controls = read({
+			VehicleModel: "eCitybus",
+			Speed,
+			Wheels: [...left.map(wheel(-116)), ...right.map(wheel(116))],
+			Buttons: [button("Kneeling", "Secondary", "KneelDown", "KneelUp"), button("Automatic Kneeling", State, "Pedestrians")],
+			AllLamps: { "ButtonLight AutomaticKneeling": lamp },
+		});
+		return [select(controls, "kneel")!.on, select(controls, "kneel", { kneel: "auto" })!.on];
+	};
+	// Werte aus dem Spiel.
+	assert.deepEqual(kneel([18.71, 19.45, 18.74], [20.31, 20.98, 20.16]), [true, true]);
+	assert.deepEqual(kneel([18.04, 18.29, 17.54], [18.34, 18.05, 17.64], 0, 0, "On"), [false, false]);
+	assert.equal(kneel([18.71, 19.45, 18.74], [20.31, 20.98, 20.16], 30)[0], false);
+});

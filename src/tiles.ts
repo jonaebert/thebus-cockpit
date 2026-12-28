@@ -422,7 +422,8 @@ function controlTile(kind: ControlKind, controls: Controls, settings: TileSettin
 	// Ohne gemeldeten Zustand bleibt das Symbol weiß, damit es nicht wie „aus“ wirkt.
 	const lit = on && !control.dim;
 	const fill = lit ? color : control.on === undefined ? COLOR.value : COLOR.muted;
-	const word = kind === "door" && control.on !== undefined ? (on ? "offen" : "zu") : "";
+	const words = kind === "door" ? ["offen", "zu"] : kind === "kneel" && modeOf(kind, settings) !== "auto" ? ["unten", "oben"] : undefined;
+	const word = words && control.on !== undefined ? words[on ? 0 : 1]! : "";
 	return frame(
 		(word ? header(title, word, fill) : label(title, on ? color : COLOR.label)) +
 			symbol(lit, fill, control.locked, control.wings, control.direction ?? modeOf(kind, settings)) +
