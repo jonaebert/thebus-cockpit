@@ -2,6 +2,10 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.7.1
+
+- Tür 1 zeigt gesperrte Türflügel auch im Mercedes eCitaro.
+
 ## 0.7.0
 
 - Neue Tasten, die den Bus bedienen: Tür 1 bis 4, Türfreigabe, Feststellbremse, Haltestellenbremse, Blinker links und rechts, Warnblinker.

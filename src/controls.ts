@@ -93,13 +93,16 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 		return { ...(door?.open !== undefined && { on: door.open }), events: found };
 	});
 
-	// Solaris hat einen Schalter je Flügel. MAN hat einen mit drei Stellungen. Andere Busse mit nur
-	// einem Schalter bleiben außen vor, weil nicht belegt ist, welcher Wert welche Seite meint.
+	// Solaris hat einen Schalter je Flügel. MAN und Mercedes haben einen mit drei Stellungen, und dort
+	// steht die Seite jeweils andersherum. Beides ist im Spiel bestätigt (beim eCitaro „Tertiary“ = links,
+	// „Secondary“ = rechts daraus abgeleitet). Andere Busse bleiben außen vor, weil nicht belegt ist,
+	// welcher Wert welche Seite meint.
 	const lockAction = (wing: Wing) => (wing === "left" ? "LockLeftDoor" : "LockRightDoor");
-	const combined = buttonWith("ToggleDoorLockingLeft");
-	// Im Spiel bestätigt: Beim MAN heißt „Secondary“ links und „Tertiary“ rechts gesperrt.
-	const position = { left: "secondary", right: "tertiary" };
-	const locked = WINGS.filter((wing) => switched(buttonWith(lockAction(wing))) || combined?.state === position[wing]);
+	const combined = [
+		{ button: buttonWith("ToggleDoorLockingLeft"), left: "secondary", right: "tertiary" }, // MAN
+		{ button: buttonWith("DoorWingLockLeft"), left: "tertiary", right: "secondary" }, // Mercedes
+	].find(({ button }) => button);
+	const locked = WINGS.filter((wing) => switched(buttonWith(lockAction(wing))) || (combined && combined.button?.state === combined[wing]));
 	const front = controls.doors[0];
 	if (front && locked.length) front.locked = locked;
 	if (front?.on && (combined || WINGS.some((wing) => buttonWith(lockAction(wing))))) {

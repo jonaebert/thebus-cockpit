@@ -160,3 +160,14 @@ test("MAN: Tür 1 ist ohne Freigabe und Haltestellenbremse blockiert", () => {
 	assert.equal(man("Primary", "Primary", "false", "DoorFrontOpenClose"), undefined);
 	assert.equal(man("", "Primary"), undefined);
 });
+
+test("Mercedes: ein Schalter für beide Flügel, Seiten andersherum als beim MAN", () => {
+	const locked = (State: string) =>
+		read({
+			Doors: [door("Door Front")],
+			Buttons: [button("Door Lock", State, "DoorWingLockOff", "DoorWingLockLeft", "DoorWingLockRight")],
+		}).doors[0]!.locked;
+	assert.equal(locked("Primary"), undefined);
+	assert.deepEqual(locked("Tertiary"), ["left"]);
+	assert.deepEqual(locked("Secondary"), ["right"]);
+});
