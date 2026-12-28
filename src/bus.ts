@@ -8,6 +8,8 @@ export interface RawVehicle {
 	Doors?: unknown;
 	AllLamps?: unknown;
 	Buttons?: unknown;
+	/** Alle Feldnamen der Antwort, nur für die Diagnose. */
+	Fields?: string[];
 }
 
 export interface Bus {
@@ -27,11 +29,22 @@ interface RawButton {
 /** Schalter rund um Rollstuhl, Rampe und Haltewunsch. Die Liste aller Schalter ist sehr lang. */
 const isRelevant = (button: RawButton | null) => /wheelchair|ramp|request/i.test(String(button?.Name));
 
-/** Für die Diagnose genügt der Teil, den das Plugin auswertet. */
+/**
+ * Für die Diagnose genügt der Teil, den das Plugin auswertet. Die Groß- und Kleinschreibung
+ * der Felder wechselt je nach Spielversion, zum Beispiel „Doors“ und „doors“.
+ */
 export function pickVehicle(raw: RawVehicle | undefined): RawVehicle | undefined {
-	if (!raw || (raw.Speed === undefined && raw.AllLamps === undefined)) return undefined;
-	const { VehicleModel, Speed, AllowedSpeed, Doors, AllLamps, Buttons } = raw;
-	return { VehicleModel, Speed, AllowedSpeed, Doors, AllLamps, Buttons: Array.isArray(Buttons) ? Buttons.filter(isRelevant) : undefined };
+	const fields = new Map(Object.entries(raw ?? {}).map(([name, value]) => [name.toLowerCase(), value as unknown]));
+	if (!fields.has("speed") && !fields.has("alllamps")) return undefined;
+	return {
+		VehicleModel: fields.get("vehiclemodel"),
+		Speed: fields.get("speed"),
+		AllowedSpeed: fields.get("allowedspeed"),
+		Doors: fields.get("doors"),
+		AllLamps: fields.get("alllamps"),
+		Buttons: fields.has("buttons") ? Object.values(fields.get("buttons") ?? {}).filter(isRelevant) : undefined,
+		Fields: Object.keys(raw!),
+	};
 }
 
 function number(value: unknown): number | undefined {
@@ -45,8 +58,10 @@ const entries = (value: unknown) => (value && typeof value === "object" ? Object
 /**
  * Jeder Bus nennt seine Lampe anders, zum Beispiel „LED StopRequest“, „DB Stop Request“ oder
  * „TachoStopRequest“. Manche melden den Wunsch auch an den Türen. „ResetStopRequestButton“ ist
- * nur die Beleuchtung des Tasters zum Zurücksetzen. Für den Rollstuhl hat nur MAN eine eigene Lampe,
- * Solaris und Ebusco haben stattdessen einen Schalter.
+ * nur die Beleuchtung des Tasters zum Zurücksetzen. Für den Rollstuhl hat MAN eine eigene
+ * Lampe, Solaris einen Schalter und Ebusco einen beleuchteten Taster an der Tür. Dessen Lampe
+ * „LED_RequestButtonSpecial_Door2“ leuchtet mitunter auch ohne Wunsch. Sie zählt deshalb nur
+ * zusammen mit dem Haltewunsch an derselben Tür, „LED_RequestButton_Door2“.
  */
 function stopRequest(raw: RawVehicle): Bus["stopRequest"] {
 	const lamps = entries(raw.AllLamps)
@@ -59,7 +74,9 @@ function stopRequest(raw: RawVehicle): Bus["stopRequest"] {
 		const { Name, State } = (value ?? {}) as RawButton;
 		return /wheelchair ?request/i.test(String(Name)) && /^(secondary|on|true)$/i.test(String(State));
 	});
-	if (wheelchairButton || lamps.some(({ name, on }) => on && name.includes("wheelchair"))) return "wheelchair";
+	const lit = new Set(entries(raw.AllLamps).filter(([, value]) => isOn(value)).map(([name]) => name));
+	const specialButton = [...lit].some((name) => name.includes("RequestButtonSpecial") && lit.has(name.replace("Special", "")));
+	if (wheelchairButton || specialButton || lamps.some(({ name, on }) => on && name.includes("wheelchair"))) return "wheelchair";
 	if (lamps.some(({ on }) => on) || doors.some(isOn)) return "stop";
 	return lamps.length || doors.length ? "none" : undefined;
 }

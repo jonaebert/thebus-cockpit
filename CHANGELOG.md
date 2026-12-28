@@ -2,6 +2,12 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.2.3
+
+- Rollstuhlwunsch im Ebusco wird erkannt
+- Türen und Schalter werden unabhängig von der Schreibweise der Spielversion gelesen
+- Die Diagnose ist kürzer, weil sie die gezeichnete Karte weglässt
+
 ## 0.2.2
 
 - Rollstuhlwunsch wird auch bei Bussen erkannt, die ihn über einen Schalter statt über eine Lampe melden

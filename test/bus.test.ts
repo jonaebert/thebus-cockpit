@@ -23,6 +23,17 @@ test("Rollstuhlwunsch über den Schalter bei Bussen ohne eigene Lampe", () => {
 	assert.equal(bus("Primary")?.stopRequest, "stop");
 });
 
+test("Ebusco: Rollstuhltaster nur zusammen mit dem Wunsch an derselben Tür", () => {
+	// Lampen aus Jonas Diagnose vom 28.12.2026, Taster am Rollstuhlplatz gedrückt.
+	const pressed = {
+		LED_RequestButton_Door2: 1, LED_RequestButton_Door3: 0, LED_RequestButton_Door4: 0,
+		LED_RequestButtonSpecial_Door2: 1, LED_RequestButtonSpecial_Door3: 0, StopRequestSign: 1,
+	};
+	assert.equal(request(pressed), "wheelchair");
+	assert.equal(request({ ...pressed, LED_RequestButton_Door2: 0, StopRequestSign: 0 }), "none");
+	assert.equal(request({ ...pressed, LED_RequestButton_Door2: 0, LED_RequestButton_Door3: 1 }), "stop");
+});
+
 test("Haltewunsch an den Türen, Wahrheitswerte auch als Text", () => {
 	assert.equal(request({}, [{ StopRequest: "false" }, { StopRequest: "true" }]), "stop");
 	assert.equal(request({}, [{ StopRequest: "false" }]), "none");
@@ -39,6 +50,7 @@ test("Ohne Fahrzeugdaten gibt es keinen Bus", () => {
 	assert.equal(readBus(pickVehicle({})), undefined);
 	assert.deepEqual(pickVehicle({ Speed: 1, Buttons: [{ Name: "Horn" }, { Name: "WheelchairRamp" }, null] } as object), {
 		VehicleModel: undefined, Speed: 1, AllowedSpeed: undefined, Doors: undefined, AllLamps: undefined,
-		Buttons: [{ Name: "WheelchairRamp" }],
+		Buttons: [{ Name: "WheelchairRamp" }], Fields: ["Speed", "Buttons"],
 	});
+	assert.equal(readBus(pickVehicle({ Speed: 0, doors: [{ StopRequest: "true" }] } as object))?.stopRequest, "stop");
 });

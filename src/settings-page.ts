@@ -6,7 +6,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { DEFAULT_ADDRESS, parseAddress, type GlobalSettings } from "./address.ts";
-import type { Telemetry } from "./telemetry.ts";
+import type { Connection, Telemetry } from "./telemetry.ts";
 
 /** Ohne Anfrage der Seite wird sie nach dieser Zeit geschlossen. Tabs im Hintergrund melden sich nur jede Minute. */
 const CLOSE_AFTER = 5 * 60_000;
@@ -17,6 +17,13 @@ interface Hooks {
 	settings(): GlobalSettings;
 	save(changes: GlobalSettings): void;
 	onOpenChange(): void;
+}
+
+/** Die gezeichnete Karte würde die Diagnose unlesbar lang machen. */
+function withoutMap(connection: Connection): object {
+	if (!connection.online || connection.navi?.state !== "live") return connection;
+	const { state, turn, stop } = connection.navi;
+	return { ...connection, navi: { state, turn, stop } };
 }
 
 export class SettingsPage {
@@ -44,7 +51,7 @@ export class SettingsPage {
 				address: this.#telemetry.address,
 				defaultAddress: DEFAULT_ADDRESS,
 				delayAt: this.#hooks.settings().delayAt ?? "now",
-				connection: this.#telemetry.current,
+				connection: withoutMap(this.#telemetry.current),
 				raw: this.#telemetry.raw,
 			};
 		}
