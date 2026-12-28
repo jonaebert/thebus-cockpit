@@ -329,6 +329,18 @@ const LOOKS: Record<ControlKind, Look> = {
 	},
 };
 
+/** Eine offene Tür geht vor. Ob die Freigabe an ist, zeigen weiter Haken und Strich. */
+function clearanceWithOpenDoor(open: number[], control: Control): string {
+	const on = control.on === true;
+	const title = open.length === 1 ? `${TILES.door} ${open[0]} offen` : `${open.length} Türen offen`;
+	return frame(
+		label(title, COLOR.route) +
+			doorSymbol(true, COLOR.route) +
+			(on ? stroke("M58 74L68 84L88 62", COLOR.onTime) : "") +
+			line(START, END, on ? COLOR.onTime : COLOR.track, control.events.length ? "" : "0.1 13.61"),
+	);
+}
+
 /** Ein gestrichelter Strich unten heißt: Diese Taste kann hier nur anzeigen. */
 function controlTile(kind: ControlKind, controls: Controls, settings: TileSettings): string {
 	const door = doorNumber(settings);
@@ -337,6 +349,10 @@ function controlTile(kind: ControlKind, controls: Controls, settings: TileSettin
 	if (!control) return idle(kind, "Nicht in diesem Bus", title);
 	const { color, symbol } = LOOKS[kind];
 	const on = control.on === true;
+	if (kind === "clearance") {
+		const open = controls.doors.flatMap((entry, i) => (entry?.on ? [i + 1] : []));
+		if (open.length) return clearanceWithOpenDoor(open, control);
+	}
 	// Ohne gemeldeten Zustand bleibt das Symbol weiß, damit es nicht wie „aus“ wirkt.
 	const fill = on ? color : control.on === false ? COLOR.muted : COLOR.value;
 	const word = kind === "door" && control.on !== undefined ? (on ? "offen" : "zu") : "";

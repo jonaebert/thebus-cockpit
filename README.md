@@ -31,7 +31,7 @@ Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein St
 | Taste | Beim Drücken | Leuchtet, wenn |
 |---|---|---|
 | **Tür** (1 bis 4, an der Taste wählbar) | öffnet oder schließt die Tür | die Tür offen ist |
-| **Türfreigabe** | schaltet die Freigabe um | die Freigabe an ist |
+| **Türfreigabe** | schaltet die Freigabe um | die Freigabe an ist. Steht noch eine Tür offen, zeigt die Taste das gelb an |
 | **Feststellbremse** | zieht an oder löst | die Bremse angezogen ist |
 | **Haltestellenbremse** | schaltet die Bremse um | die Bremse hält |
 | **Blinker links / rechts** | schaltet den Blinker, erneut gedrückt wieder aus | der Blinker an ist |

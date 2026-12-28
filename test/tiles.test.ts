@@ -60,3 +60,14 @@ test("Jede Taste zeichnet jeden Zustand ohne ungültige Zahlen", () => {
 			assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
 		}
 });
+
+test("Türfreigabe zeigt offene Türen, auch bei ausgeschalteter Freigabe", () => {
+	const tile = (on: boolean, ...doors: boolean[]) =>
+		renderTile("clearance", { online: true, controls: { clearance: { on, events: ["x"] }, doors: doors.map((open) => ({ on: open, events: [] })) } });
+	for (const on of [true, false]) {
+		assert.notEqual(tile(on, false, true), tile(on, false, false));
+		assert.notEqual(tile(on, false, true), tile(on, true, false), "nennt die Tür");
+		assert.notEqual(tile(on, true, true), tile(on, true, false));
+	}
+	assert.notEqual(tile(true, true), tile(false, true));
+});

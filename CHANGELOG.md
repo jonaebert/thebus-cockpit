@@ -2,6 +2,10 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.4.0
+
+- Die Taste Türfreigabe zeigt zusätzlich, wenn noch eine Tür offen ist, und welche.
+
 ## 0.3.1
 
 - Die Diagnose enthält die Fahrzeugdaten auch dann, wenn beim Kopieren keine Bus-Taste sichtbar ist.
