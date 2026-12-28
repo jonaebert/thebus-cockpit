@@ -2,7 +2,7 @@ name: Bauen und testen
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   pull_request:
 
 permissions:
@@ -11,6 +11,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Bei einem Tag landet dessen Version im Plugin, sonst bleibt es bei 0.0.0.
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -41,6 +44,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          test -f "dist/thebus-opendeck-${TAG#v}.streamDeckPlugin"
+          file="dist/thebus-opendeck-${TAG#v}.streamDeckPlugin"
+          test -f "$file"
+          # Wurde das Release schon auf der Webseite angelegt, fehlt nur noch die Datei.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$file" --clobber
+            exit
+          fi
           awk -v v="${TAG#v}" '/^## /{p=($2==v);next} p' CHANGELOG.md > notes.md
-          gh release create "$TAG" dist/*.streamDeckPlugin --title "$TAG" --notes-file notes.md --verify-tag
+          if grep -q '[^[:space:]]' notes.md; then
+            gh release create "$TAG" "$file" --title "$TAG" --notes-file notes.md --verify-tag
+          else
+            gh release create "$TAG" "$file" --title "$TAG" --generate-notes --verify-tag
+          fi

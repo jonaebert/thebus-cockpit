@@ -1,6 +1,7 @@
 // Einstiegspunkt: verbindet OpenDeck (oder die Stream-Deck-Software) mit der Telemetrie des Spiels.
 import { WebSocket } from "ws";
 import { DEFAULT_ADDRESS, parseAddress, type GlobalSettings } from "./address.ts";
+import { SettingsPage } from "./settings-page.ts";
 import { Telemetry } from "./telemetry.ts";
 import { renderTile, TILES, type TileKind, type TileSettings } from "./tiles.ts";
 
@@ -30,8 +31,21 @@ function argument(name: string): string {
 }
 
 const keys = new Map<string, Key>();
+let globalSettings: GlobalSettings = {};
 const socket = new WebSocket(`ws://127.0.0.1:${argument("-port")}`);
 const telemetry = new Telemetry(DEFAULT_ADDRESS, () => keys.forEach((key, context) => draw(context, key)));
+
+const updateActivity = () => telemetry.setActive(keys.size > 0 || settingsPage.isOpen);
+const settingsPage = new SettingsPage(telemetry, {
+	saveAddress(address) {
+		// OpenDeck meldet eigene Änderungen nicht zurück, daher hier gleich übernehmen.
+		telemetry.setAddress(address);
+		const settings: GlobalSettings = { ...globalSettings, address: address === DEFAULT_ADDRESS ? "" : address };
+		globalSettings = settings;
+		socket.send(JSON.stringify({ event: "setGlobalSettings", context: argument("-pluginUUID"), payload: settings }));
+	},
+	onOpenChange: updateActivity,
+});
 
 function draw(context: string, key: Key): void {
 	const svg = renderTile(key.kind, telemetry.current, key.settings);
@@ -44,7 +58,13 @@ function draw(context: string, key: Key): void {
 function handle(message: DeckEvent): void {
 	const { event, context, action = "" } = message;
 	if (event === "didReceiveGlobalSettings") {
-		telemetry.setAddress(parseAddress(message.payload?.settings?.address) ?? DEFAULT_ADDRESS);
+		globalSettings = (message.payload?.settings ?? {}) as GlobalSettings;
+		telemetry.setAddress(parseAddress(globalSettings.address) ?? DEFAULT_ADDRESS);
+		return;
+	}
+	if (event === "showSettingsInterface") {
+		// Kommt vom Zahnrad in der Plugin-Verwaltung von OpenDeck.
+		void settingsPage.open().then((url) => socket.send(JSON.stringify({ event: "openUrl", payload: { url } })));
 		return;
 	}
 	if (!context) return;
@@ -62,7 +82,7 @@ function handle(message: DeckEvent): void {
 	} else if (event === "willDisappear") {
 		keys.delete(context);
 	} else return;
-	telemetry.setActive(keys.size > 0);
+	updateActivity();
 }
 
 socket.on("open", () => {

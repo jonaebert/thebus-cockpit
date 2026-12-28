@@ -1,5 +1,5 @@
 // Fragt die Telemetrie-Schnittstelle von The Bus ab, solange mindestens eine Taste sichtbar ist.
-import { TripTracker, type GameState, type RawMission, type RawPlayer, type RawWorld } from "./trip.ts";
+import { TripTracker, type GameState, type RawMission, type RawPlayer, type RawWorld, type Snapshot } from "./trip.ts";
 
 export type Connection = { online: false } | ({ online: true } & GameState);
 
@@ -19,6 +19,8 @@ export class Telemetry {
 	#polling = false;
 	#failures = 0;
 	current: Connection = { online: false };
+	/** Letzte Rohdaten des Spiels, für die Diagnose auf der Einstellungsseite. */
+	raw: Snapshot = {};
 
 	constructor(address: string, onChange: (connection: Connection) => void) {
 		this.#address = address;
@@ -33,9 +35,14 @@ export class Telemetry {
 		this.#tracker = new TripTracker();
 		this.#failures = 0;
 		this.current = { online: false };
+		this.raw = {};
 		this.#onChange(this.current);
 		// Läuft gerade eine Abfrage, verwirft sie ihr Ergebnis und startet selbst die nächste.
 		this.setActive(this.#active);
+	}
+
+	get address(): string {
+		return this.#address;
 	}
 
 	setActive(active: boolean): void {
@@ -60,7 +67,8 @@ export class Telemetry {
 			const mission = await this.#get<RawMission>(address, "mission");
 			if (generation === this.#generation) {
 				this.#failures = 0;
-				connection = { online: true, ...this.#tracker.update({ world, player, mission }) };
+				this.raw = { world, player, mission };
+				connection = { online: true, ...this.#tracker.update(this.raw) };
 			}
 		} catch {
 			if (generation === this.#generation && ++this.#failures > TOLERATED_FAILURES) connection = { online: false };

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<title>Fahrplan für The Bus – Einstellungen</title>
+		<style>
+			:root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; color: #e8ecf3; background: #12151c; }
+			body { margin: 0 auto; padding: 40px 20px; max-width: 560px; }
+			h1 { font-size: 26px; line-height: 1.2; margin: 0 0 32px; }
+			h2 { font-size: 18px; margin: 40px 0 12px; padding-top: 24px; border-top: 1px solid #2b3240; }
+			label { display: block; margin-bottom: 6px; }
+			form { display: flex; gap: 8px; }
+			input, button { font: inherit; border-radius: 8px; padding: 9px 12px; }
+			input { flex: 1; min-width: 0; color: inherit; background: #1c212c; border: 1px solid #39414f; }
+			input::placeholder { color: #7d889a; }
+			input[aria-invalid="true"] { border-color: #ff7463; }
+			button { color: #12151c; background: #ffcf33; border: 1px solid #ffcf33; font-weight: 600; cursor: pointer; }
+			button.quiet { color: #e8ecf3; background: none; border-color: #39414f; font-weight: 400; }
+			:is(input, button):focus-visible { outline: 2px solid #ffcf33; outline-offset: 2px; }
+			p { color: #a9b3c4; margin: 8px 0; }
+			#message { min-height: 1.5em; }
+			.bad { color: #ff7463; }
+			.good { color: #4fdd9b; }
+			dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 24px; margin: 0 0 20px; }
+			dt { color: #a9b3c4; }
+			dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+		</style>
+	</head>
+	<body>
+		<h1>Fahrplan für The Bus</h1>
+		<label for="address">Telemetrie-Adresse</label>
+		<form>
+			<input id="address" type="text" spellcheck="false" autocomplete="off" aria-describedby="message" />
+			<button>Speichern</button>
+		</form>
+		<p id="message" role="status"></p>
+		<p>Gilt für alle Tasten. Leer lassen, wenn The Bus auf diesem Rechner läuft. Für einen anderen Rechner zum Beispiel 192.168.1.20 eintragen.</p>
+
+		<h2>Was das Spiel gerade meldet</h2>
+		<dl>
+			<dt>Verbindung</dt><dd id="online">Wird geprüft …</dd>
+			<dt>Spielzeit</dt><dd id="clock">–</dd>
+			<dt>Haltestelle</dt><dd id="stop">–</dd>
+			<dt>Abfahrt</dt><dd id="departure">–</dd>
+			<dt>Verspätung</dt><dd id="delay">–</dd>
+			<dt>Ziel</dt><dd id="destination">–</dd>
+		</dl>
+		<button class="quiet" id="copy" type="button">Diagnose kopieren</button>
+		<p id="copied" role="status"></p>
+
+		<script>
+			const $ = (id) => document.getElementById(id);
+			const input = $("address");
+			let status;
+
+			const clock = (s) => (s === undefined ? "Keine Daten" : new Date(s * 1000).toISOString().slice(11, 19));
+			const delay = (s) => {
+				if (s === undefined) return "Keine Daten";
+				const abs = Math.abs(s);
+				const span = `${Math.floor(abs / 60)}:${String(abs % 60).padStart(2, "0")}`;
+				return s === 0 ? "0:00" : s > 0 ? `+${span} (zu spät)` : `−${span} (zu früh)`;
+			};
+			const message = (text, kind = "") => {
+				$("message").textContent = text;
+				$("message").className = kind;
+				input.setAttribute("aria-invalid", String(kind === "bad"));
+			};
+
+			async function refresh() {
+				try {
+					const response = await fetch("status");
+					if (!response.ok) throw new Error();
+					const first = !status;
+					status = await response.json();
+					if (first) {
+						input.placeholder = status.defaultAddress;
+						if (!input.value && status.address !== status.defaultAddress) input.value = status.address;
+					}
+					const { online, clock: time, trip } = status.connection;
+					$("online").textContent = online ? `Verbunden mit ${status.address}` : `Spiel unter ${status.address} nicht erreichbar`;
+					$("online").className = online ? "good" : "bad";
+					$("clock").textContent = online ? clock(time) : "–";
+					const none = online ? "Keine Fahrt" : "–";
+					$("stop").textContent = trip ? `${trip.stop}${trip.atStop ? " (am Halt)" : ""}` : none;
+					$("departure").textContent = trip ? clock(trip.departure) : none;
+					$("delay").textContent = trip ? delay(trip.delay) : none;
+					$("destination").textContent = trip ? `${trip.destination} (noch ${trip.stopsLeft})` : none;
+				} catch {
+					$("online").textContent = "Diese Seite ist abgelaufen. Öffne sie in OpenDeck neu über das Zahnrad.";
+					$("online").className = "bad";
+				}
+				setTimeout(refresh, 1000);
+			}
+
+			document.querySelector("form").addEventListener("submit", async (event) => {
+				event.preventDefault();
+				try {
+					const response = await fetch("address", { method: "POST", body: JSON.stringify({ address: input.value }) });
+					if (response.status === 422) return message("Diese Adresse ist ungültig und wurde nicht gespeichert.", "bad");
+					if (!response.ok) throw new Error();
+					const { address } = await response.json();
+					input.value = address === input.placeholder ? "" : address;
+					message(`Gespeichert: ${address}`, "good");
+				} catch {
+					message("Speichern hat nicht geklappt. Öffne die Seite in OpenDeck neu über das Zahnrad.", "bad");
+				}
+			});
+
+			$("copy").addEventListener("click", async () => {
+				try {
+					await navigator.clipboard.writeText(JSON.stringify(status, null, "\t"));
+					$("copied").textContent = "Kopiert. Du kannst die Diagnose jetzt einfügen.";
+				} catch {
+					$("copied").textContent = "Kopieren hat nicht geklappt.";
+				}
+			});
+			refresh();
+		</script>
+	</body>
+</html>

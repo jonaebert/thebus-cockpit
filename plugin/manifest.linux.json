@@ -1,3 +1,4 @@
 {
-	"OS": [{ "Platform": "linux", "MinimumVersion": "1" }]
+	"OS": [{ "Platform": "linux", "MinimumVersion": "1" }],
+	"HasSettingsInterface": true
 }

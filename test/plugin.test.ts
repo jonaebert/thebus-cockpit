@@ -55,11 +55,15 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	let sent = 0;
 	let socket!: WebSocket;
 	let askedFor: string | undefined;
+	let openedUrl: string | undefined;
+	let saved: unknown;
 	const registered = new Promise<Record<string, unknown>>((resolve) =>
 		deck.on("connection", (connection) => {
 			socket = connection;
 			connection.on("message", (data) => {
 				const message = JSON.parse(String(data));
+				if (message.event === "openUrl") return void (openedUrl = message.payload.url);
+				if (message.event === "setGlobalSettings") return void (saved = message);
 				if (message.event === "getGlobalSettings") return void (askedFor = message.context);
 				if (message.event !== "setImage") return resolve(message);
 				sent++;
@@ -125,6 +129,23 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	const quiet = requests;
 	await new Promise((r) => setTimeout(r, 2200));
 	assert.equal(requests, quiet, "ohne sichtbare Taste wird das Spiel nicht abgefragt");
+
+	send("willAppear", "clock");
+	await shows("clock", renderTile("clock", driving));
+	socket.send(JSON.stringify({ event: "showSettingsInterface" }));
+	while (!openedUrl) await new Promise((r) => setTimeout(r, 20));
+	const post = (address: string) => fetch(`${openedUrl}address`, { method: "POST", body: JSON.stringify({ address }) });
+	assert.match(await (await fetch(openedUrl)).text(), /Telemetrie-Adresse/);
+	const status = (await (await fetch(`${openedUrl}status`)).json()) as { connection: { trip: Trip }; raw: unknown };
+	assert.equal(status.connection.trip.delay, 135);
+	assert.deepEqual(status.raw, { world: answers["/world"], player: answers["/player"], mission: answers["/mission"] });
+	assert.equal((await fetch(new URL("/status", openedUrl))).status, 404, "ohne geheimen Pfad kein Zugriff");
+	assert.equal((await post("kaputt!")).status, 422);
+	assert.equal(saved, undefined);
+	const other = `127.0.0.1:${(otherGame.address() as AddressInfo).port}`;
+	assert.equal((await post(other)).status, 200);
+	await shows("clock", renderTile("clock", { online: true, clock: 78330 }));
+	assert.deepEqual(saved, { event: "setGlobalSettings", context: "de.jonaebert.thebus.sdPlugin", payload: { address: other } });
 
 	const exit = once(plugin, "exit");
 	socket.close();

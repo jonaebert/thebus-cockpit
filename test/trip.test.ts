@@ -25,7 +25,9 @@ const at = (tracker: TripTracker, time: string, lat: number | undefined, mission
 test("Uhrzeiten lesen", () => {
 	assert.equal(parseTime("2026-05-04T08:02:30"), 28950);
 	assert.equal(parseTime("2026-05-04T08:02:30.500Z"), 28950);
+	assert.equal(parseTime("2026.05.04-08.02.30"), 28950);
 	assert.equal(parseTime("08:02"), 28920);
+	assert.equal(parseTime("2026.05.04"), undefined);
 	assert.equal(parseTime("2026-05-04"), undefined);
 	assert.equal(parseTime(undefined), undefined);
 });
@@ -94,4 +96,54 @@ test("Indexwerte als Text, Hauptmenü und fehlende Daten", () => {
 	assert.deepEqual(tracker.update({ world: { DateTime: "2026-05-04T08:00:00" } }), { clock: 28800 });
 	assert.deepEqual(tracker.update({}), { clock: undefined });
 	assert.equal(at(tracker, "08:00:00", 52.5, { Stops: [{}, {}] }).trip?.stop, "Unbekannt");
+});
+
+describe("Datenformat neuerer Spielversionen", () => {
+	const convert = (s: (typeof Stops)[number]) => ({
+		StopName: s.StopName,
+		ArrivalTime: s.ArrivalTime.replaceAll("-", ".").replaceAll(":", ".").replace("T", "-"),
+		DepartureTime: s.DepartureTime.replaceAll("-", ".").replaceAll(":", ".").replace("T", "-"),
+		GeoLocation: { X: s.GeoLocation[1]!, Y: s.GeoLocation[0]! },
+	});
+	// Start und Endstation stehen doppelt in der Liste.
+	const list = [Stops[0]!, ...Stops, Stops.at(-1)!].map(convert);
+
+	test("Punktformat, Position als Objekt und verschobener Index", () => {
+		const trip = at(new TripTracker(), "08:03:15", 52.505, { Stops: list, NextStop: list[2], NextStopIndex: 3 }).trip!;
+		assert.deepEqual([trip.stop, trip.delay, trip.departure, trip.stopsLeft], ["Markt", 135, 28980, 3]);
+	});
+	test("nur die zuletzt erreichte Haltestelle ist bekannt", () => {
+		const mission = { Stops: list, NextStop: {}, LastStopReached: list[2], NextStopIndex: 9 };
+		assert.equal(at(new TripTracker(), "08:03:30", 52.515, mission).trip?.stop, "Brücke");
+	});
+	test("doppelter Start und doppelte Endstation", () => {
+		const start = at(new TripTracker(), "07:55:00", 52.5, { Stops: list, NextStop: list[1], NextStopIndex: 1 }).trip!;
+		assert.equal(start.delay, 0);
+		const end = at(new TripTracker(), "08:08:00", 52.53, { Stops: list, NextStop: list[4], NextStopIndex: 4 }).trip!;
+		assert.deepEqual([end.delay, end.stopsLeft], [60, 0]);
+	});
+});
+
+test("Aufzeichnung aus dem Spiel: Hamburg, am Halt Hellbrookstraße", () => {
+	const stop = (StopName: string, minute: number, X: number, Y: number) => {
+		const time = `2026.12.28-14.${minute}.00`;
+		return { StopName, ArrivalTime: time, DepartureTime: time, GeoLocation: { X, Y } };
+	};
+	const list = [
+		stop("U S Barmbek", 40, 10.045722961425781, 53.587444305419922),
+		stop("Hellbrookstraße", 42, 10.04598331451416, 53.591243743896484),
+		stop("Harzensweg", 43, 10.05054759979248, 53.591835021972656),
+		stop("U Habichtstraße (Steilshooper Straße)", 45, 10.050680160522461, 53.594696044921875),
+	];
+	const state = new TripTracker().update({
+		world: { DateTime: "2026-12-28T14:42:57", IsInMainMenu: false },
+		player: { GeoLocation: [53.591239929199219, 10.046036720275879] },
+		// LastStopReachedIndex passt im Spiel nicht zu LastStopReached.
+		mission: { Stops: list, NextStop: list[2], NextStopIndex: 2, LastStopReached: list[1], LastStopReachedIndex: 2 },
+	});
+	const { delay, stop: name, atStop, departure, untilDeparture, stopsLeft } = state.trip!;
+	assert.deepEqual(
+		{ delay, name, atStop, departure, untilDeparture, stopsLeft },
+		{ delay: 57, name: "Hellbrookstraße", atStop: true, departure: 52920, untilDeparture: -57, stopsLeft: 2 },
+	);
 });

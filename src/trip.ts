@@ -3,15 +3,20 @@
 
 export type GeoPoint = [lat: number, lon: number];
 
+/** Je nach Spielversion [Breite, Länge] oder { X: Länge, Y: Breite }. */
+export type RawPosition = number[] | { X?: number; Y?: number };
+
 export interface RawStop {
 	StopName?: string;
 	ArrivalTime?: string;
 	DepartureTime?: string;
-	GeoLocation?: number[];
+	GeoLocation?: RawPosition;
 }
 
 export interface RawMission {
 	Stops?: RawStop[];
+	NextStop?: RawStop;
+	LastStopReached?: RawStop;
 	NextStopIndex?: number | string;
 	LastStopReachedIndex?: number | string;
 }
@@ -22,7 +27,7 @@ export interface RawWorld {
 }
 
 export interface RawPlayer {
-	GeoLocation?: number[];
+	GeoLocation?: RawPosition;
 }
 
 export interface Snapshot {
@@ -68,11 +73,12 @@ const ARRIVED_WITHIN = 35;
 /** So weit weg gilt eine angefahrene Haltestelle als verlassen (Meter). */
 const DEPARTED_BEYOND = 60;
 
-/** Liest die Uhrzeit aus „2026-07-03T18:22:30“ oder „18:22“. */
+/** Liest die Uhrzeit aus „2026-07-03T18:22:30“, „2026.07.03-18.22.30“ oder „18:22“. */
 export function parseTime(text: unknown): number | undefined {
 	if (typeof text !== "string") return undefined;
-	const clock = text.split(/[T ]/).at(-1) ?? "";
-	const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(clock);
+	const match =
+		/^(?:\d{4}\.\d{2}\.\d{2}-)(\d{1,2})\.(\d{2})(?:\.(\d{2}))?/.exec(text.trim()) ??
+		/^(?:\d{4}-\d{2}-\d{2}[T ])?(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(text.trim());
 	if (!match) return undefined;
 	return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3] ?? 0);
 }
@@ -84,9 +90,9 @@ export function timeBetween(from: number, to: number): number {
 }
 
 function parsePosition(value: unknown): GeoPoint | undefined {
-	if (!Array.isArray(value) || value.length < 2) return undefined;
-	const [lat, lon] = value;
-	return Number.isFinite(lat) && Number.isFinite(lon) ? [lat, lon] : undefined;
+	if (!value || typeof value !== "object") return undefined;
+	const [lat, lon] = Array.isArray(value) ? value : [(value as { Y?: unknown }).Y, (value as { X?: unknown }).X];
+	return typeof lat === "number" && typeof lon === "number" && Number.isFinite(lat + lon) ? [lat, lon] : undefined;
 }
 
 /** Luftlinie in Metern. */
@@ -102,6 +108,35 @@ function parseIndex(value: unknown): number | undefined {
 	const index = Number(value);
 	return Number.isInteger(index) && index >= 0 ? index : undefined;
 }
+
+/**
+ * Sucht die nächste Haltestelle in der Liste. Neuere Spielversionen zählen die Indexwerte teils
+ * anders als die Liste, das mitgelieferte Haltestellen-Objekt stimmt aber. Kommt ein Halt
+ * mehrfach vor, entscheidet die Nähe zum gemeldeten Index.
+ */
+function findNext(mission: RawMission, stops: RawStop[]): number {
+	const find = (wanted: RawStop | undefined, reported: number | undefined): number | undefined => {
+		if (!wanted?.StopName) return undefined;
+		const matches = [...stops.keys()].filter((i) => {
+			const stop = stops[i]!;
+			return (
+				stop.StopName === wanted.StopName &&
+				(wanted.ArrivalTime === undefined || stop.ArrivalTime === wanted.ArrivalTime) &&
+				(wanted.DepartureTime === undefined || stop.DepartureTime === wanted.DepartureTime)
+			);
+		});
+		return matches.sort((a, b) => Math.abs(a - (reported ?? 0)) - Math.abs(b - (reported ?? 0)))[0];
+	};
+	const next = parseIndex(mission.NextStopIndex);
+	const reached = parseIndex(mission.LastStopReachedIndex);
+	const found = find(mission.NextStop, next);
+	if (found !== undefined) return found;
+	const passed = find(mission.LastStopReached, reached);
+	if (passed !== undefined) return passed + 1;
+	return next ?? (reached ?? -1) + 1;
+}
+
+const sameStop = (a: Stop, b: Stop) => a.name === b.name && a.arrival === b.arrival && a.departure === b.departure;
 
 function parseStop(raw: RawStop): Stop {
 	const arrival = parseTime(raw.ArrivalTime);
@@ -142,9 +177,17 @@ export class TripTracker {
 		const key = rawStops.map((s) => `${s.StopName}@${s.DepartureTime}`).join("|");
 		if (key !== this.#key) this.#reset(key);
 
-		const stops = rawStops.map(parseStop);
+		// Start und Endstation stehen im Spiel oft doppelt hintereinander, das zählt als ein Halt.
+		const stops: Stop[] = [];
+		const position = rawStops.map((raw) => {
+			const stop = parseStop(raw);
+			const previous = stops.at(-1);
+			if (!previous || !sameStop(previous, stop)) stops.push(stop);
+			return stops.length - 1;
+		});
+		const next = position[findNext(snapshot.mission!, rawStops)] ?? stops.length - 1;
 		const bus = parsePosition(snapshot.player?.GeoLocation);
-		return { clock, trip: this.#locate(stops, snapshot.mission!, bus, clock) };
+		return { clock, trip: this.#locate(stops, next, bus, clock) };
 	}
 
 	#reset(key: string): void {
@@ -154,14 +197,13 @@ export class TripTracker {
 		this.#finalDelay = undefined;
 	}
 
-	#locate(stops: Stop[], mission: RawMission, bus: GeoPoint | undefined, clock: number | undefined): Trip {
+	#locate(stops: Stop[], reported: number, bus: GeoPoint | undefined, clock: number | undefined): Trip {
 		const last = stops.length - 1;
 		const metresTo = (index: number): number => {
 			const position = stops[index]?.position;
 			return bus && position ? distance(bus, position) : Infinity;
 		};
 
-		const reported = parseIndex(mission.NextStopIndex) ?? (parseIndex(mission.LastStopReachedIndex) ?? -1) + 1;
 		let next = Math.min(Math.max(reported, this.#ahead), last);
 		if (metresTo(next) <= ARRIVED_WITHIN) {
 			this.#touched = next;

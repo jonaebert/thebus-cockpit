@@ -1,0 +1,110 @@
+// Zentrale Einstellungsseite. OpenDeck hat für Plugins kein eigenes Fenster, deshalb liefert das
+// Plugin die Seite selbst aus: nur auf diesem Rechner, nur auf Anforderung und mit geheimem Pfad.
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { dirname, join } from "node:path";
+import { DEFAULT_ADDRESS, parseAddress } from "./address.ts";
+import type { Telemetry } from "./telemetry.ts";
+
+/** Ohne Anfrage der Seite wird sie nach dieser Zeit geschlossen. Tabs im Hintergrund melden sich nur jede Minute. */
+const CLOSE_AFTER = 5 * 60_000;
+const MAX_BODY = 1000;
+const FILE = join(dirname(process.argv[1] ?? "."), "../settings/settings.html");
+
+interface Hooks {
+	saveAddress(address: string): void;
+	onOpenChange(): void;
+}
+
+export class SettingsPage {
+	#telemetry: Telemetry;
+	#hooks: Hooks;
+	#server: Server | undefined;
+	#path = "";
+	#timer: NodeJS.Timeout | undefined;
+
+	constructor(telemetry: Telemetry, hooks: Hooks) {
+		this.#telemetry = telemetry;
+		this.#hooks = hooks;
+	}
+
+	get isOpen(): boolean {
+		return this.#server !== undefined;
+	}
+
+	/** Startet die Seite, falls nötig, und gibt ihre Adresse zurück. */
+	async open(): Promise<string> {
+		if (!this.#server) {
+			const server = createServer((request, response) => {
+				this.#answer(request, response).catch(() => response.writeHead(400).end());
+			});
+			this.#server = server;
+			this.#path = `/${randomBytes(16).toString("hex")}/`;
+			await new Promise<void>((resolve, reject) => {
+				server.once("error", reject);
+				server.listen(0, "127.0.0.1", resolve);
+			}).catch((error: unknown) => {
+				this.#server = undefined;
+				throw error;
+			});
+			this.#hooks.onOpenChange();
+		}
+		this.#keepOpen();
+		return `http://${this.#host()}${this.#path}`;
+	}
+
+	#host(): string {
+		return `127.0.0.1:${(this.#server?.address() as AddressInfo | null)?.port}`;
+	}
+
+	#keepOpen(): void {
+		clearTimeout(this.#timer);
+		this.#timer = setTimeout(() => {
+			this.#server?.close();
+			this.#server?.closeAllConnections();
+			this.#server = undefined;
+			this.#hooks.onOpenChange();
+		}, CLOSE_AFTER);
+	}
+
+	async #answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
+		const { method, url = "", headers } = request;
+		// Host-Prüfung gegen fremde Webseiten, die auf diesen Rechner umleiten.
+		if (headers.host !== this.#host() || !url.startsWith(this.#path)) return void response.writeHead(404).end();
+		this.#keepOpen();
+		const route = `${method} ${url.slice(this.#path.length)}`;
+		if (route === "GET ") {
+			response.writeHead(200, {
+				"Content-Type": "text/html; charset=utf-8",
+				"Cache-Control": "no-store",
+				"Referrer-Policy": "no-referrer",
+				"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'",
+			});
+			response.end(readFileSync(FILE));
+		} else if (route === "GET status") {
+			this.#json(response, 200, {
+				address: this.#telemetry.address,
+				defaultAddress: DEFAULT_ADDRESS,
+				connection: this.#telemetry.current,
+				raw: this.#telemetry.raw,
+			});
+		} else if (route === "POST address") {
+			let body = "";
+			for await (const chunk of request) {
+				body += chunk;
+				if (body.length > MAX_BODY) return this.#json(response, 413, {});
+			}
+			const address = parseAddress((JSON.parse(body) as { address?: unknown }).address);
+			if (address === undefined) return this.#json(response, 422, {});
+			this.#hooks.saveAddress(address);
+			this.#json(response, 200, { address });
+		} else response.writeHead(404).end();
+	}
+
+	#json(response: ServerResponse, status: number, data: unknown): void {
+		response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+		response.end(JSON.stringify(data));
+	}
+}

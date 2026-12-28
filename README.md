@@ -16,7 +16,7 @@ Zeigt den Fahrplan aus [The Bus](https://store.steampowered.com/app/491540/The_B
 
 Bei **Verspätung** kannst du einstellen, ab welcher Abweichung der Bus nicht mehr als pünktlich gilt und ob Sekunden angezeigt werden.
 
-**Telemetrie-Adresse:** Voreingestellt ist `127.0.0.1:37337`, also das Spiel auf demselben Rechner. Läuft The Bus auf einem anderen Rechner, trag in den Einstellungen einer beliebigen Taste dessen Adresse ein, zum Beispiel `192.168.1.20`. Ohne Portangabe gilt `37337`. Die Adresse gilt für alle Tasten, ein leeres Feld stellt den Standard wieder her.
+**Telemetrie-Adresse:** Voreingestellt ist `127.0.0.1:37337`, also das Spiel auf demselben Rechner. Läuft The Bus auf einem anderen Rechner, öffne in OpenDeck **Plugins** und klicke bei „Fahrplan für The Bus“ auf das Zahnrad. Trag auf der Einstellungsseite dessen Adresse ein, zum Beispiel `192.168.1.20`. Ohne Portangabe gilt `37337`. Die Adresse gilt für alle Tasten und steht auch in den Einstellungen jeder Taste. Ein leeres Feld stellt den Standard wieder her.
 
 ## Installieren
 
@@ -28,13 +28,11 @@ Bei **Verspätung** kannst du einstellen, ab welcher Abweichung der Bus nicht me
 
 ## Wenn etwas nicht stimmt
 
+Die Einstellungsseite (**Plugins**, Zahnrad) zeigt live, was das Spiel meldet, und kopiert die Diagnose auf Knopfdruck.
+
 - **„Spiel nicht verbunden“:** Das Spiel läuft nicht oder die Telemetrie ist aus. `curl http://127.0.0.1:37337/world` muss Daten liefern (bei einem anderen Rechner mit dessen Adresse). Prüfe dann auch die Telemetrie-Adresse in den Tasteneinstellungen.
 - **„Keine Fahrt“:** Das Spiel läuft, aber es ist keine Linie mit Fahrplan aktiv.
-- **Die Verspätung wirkt falsch:** Öffne ein [Issue](https://github.com/jonaebert/thebus-opendeck/issues) und häng die Ausgabe dieses Befehls an, am besten während der Fahrt aufgerufen (bei einem anderen Rechner mit dessen Adresse):
-
-  ```bash
-  for p in world player mission; do curl -s http://127.0.0.1:37337/$p; echo; done
-  ```
+- **Die Verspätung wirkt falsch:** Öffne ein [Issue](https://github.com/jonaebert/thebus-opendeck/issues) und häng die Diagnose von der Einstellungsseite an, am besten während der Fahrt kopiert.
 
 ## So entsteht die Verspätung
 
@@ -62,10 +60,16 @@ npm run preview  # erneuert docs/vorschau.png
 | `src/tiles.ts` | Gestaltung der Tasten |
 | `src/address.ts` | Prüfung der Telemetrie-Adresse |
 | `src/inspector.js` | Einstellungen der Tasten |
+| `src/settings-page.ts` | Lokale Einstellungsseite mit Diagnose |
 | `src/text.ts` | Textsatz mit eingebetteter Schrift |
 | `src/main.ts` | Verbindung zu OpenDeck |
 
-**Neue Version veröffentlichen:** Version in `package.json` und `plugin/manifest.json` erhöhen, `CHANGELOG.md` ergänzen, dann `git tag v2.1.1 && git push origin v2.1.1`. GitHub baut das Plugin und legt das Release an.
+## Neue Version veröffentlichen
+
+1. Beschreibe die Änderungen in `CHANGELOG.md` unter der neuen Versionsnummer. Ohne Eintrag erstellt GitHub die Beschreibung selbst.
+2. Setze einen Tag: `git tag v2.3.0 && git push origin v2.3.0`. Alternativ legst du auf GitHub unter **Releases** ein neues Release mit diesem Tag an.
+
+GitHub testet und baut das Plugin, übernimmt die Versionsnummer aus dem Tag und hängt die `.streamDeckPlugin`-Datei an das Release. Im Quellcode muss dafür keine Version geändert werden.
 
 ## Lizenz
 

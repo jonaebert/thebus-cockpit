@@ -7,15 +7,18 @@ import { fileURLToPath } from "node:url";
 import { writeIcons } from "./icons.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const manifest = JSON.parse(readFileSync(join(root, "plugin/manifest.json"), "utf8"));
-if (manifest.Version !== `${version}.0`) throw new Error(`Version in manifest.json (${manifest.Version}) passt nicht zu package.json (${version})`);
+// Die Version steht nirgends im Quellcode: Beim Release kommt sie aus dem Git-Tag, z. B. „v2.2.0“.
+const version = (process.env.VERSION || "0.0.0").replace(/^v/, "");
+if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`„${version}“ ist keine Version der Form 1.2.3`);
+manifest.Version = `${version}.0`;
 
 const folder = `${manifest.UUID}.sdPlugin`;
 const target = join(root, "build", folder);
 rmSync(join(root, "build"), { recursive: true, force: true });
 rmSync(join(root, "dist"), { recursive: true, force: true });
 cpSync(join(root, "plugin"), target, { recursive: true });
+writeFileSync(join(target, "manifest.json"), JSON.stringify(manifest, null, "\t"));
 writeIcons(join(target, "images"));
 
 await build({
