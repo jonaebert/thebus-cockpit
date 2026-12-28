@@ -6,6 +6,7 @@ globalThis.connectElgatoStreamDeckSocket = (port, uuid, registerEvent, _info, ac
 	const key = (typeof actionInfo === "string" ? JSON.parse(actionInfo) : actionInfo) ?? {};
 	let settings = key.payload?.settings ?? {};
 	let globalSettings = {};
+	let editing = false;
 
 	const selects = [...document.querySelectorAll("select[name]")];
 	const address = document.querySelector("#address");
@@ -30,7 +31,8 @@ globalThis.connectElgatoStreamDeckSocket = (port, uuid, registerEvent, _info, ac
 			show();
 		} else if (event === "didReceiveGlobalSettings") {
 			globalSettings = payload.settings ?? {};
-			address.value = globalSettings.address ?? "";
+			// Eine Eingabe, die gerade läuft, nicht überschreiben.
+			if (!editing) address.value = globalSettings.address ?? "";
 		}
 	});
 
@@ -40,11 +42,13 @@ globalThis.connectElgatoStreamDeckSocket = (port, uuid, registerEvent, _info, ac
 			send({ event: "setSettings", payload: settings });
 		});
 	}
+	address.addEventListener("input", () => (editing = true));
 	address.addEventListener("change", () => {
 		const parsed = parseAddress(address.value);
 		error.hidden = parsed !== undefined;
 		address.setAttribute("aria-invalid", String(parsed === undefined));
 		if (parsed === undefined) return;
+		editing = false;
 		// Die Standardadresse bleibt leer gespeichert, das Feld zeigt sie dann als Platzhalter.
 		const value = parsed === DEFAULT_ADDRESS ? "" : parsed;
 		address.value = value;

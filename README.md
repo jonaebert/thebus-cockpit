@@ -30,7 +30,7 @@ Bei **Verspätung** kannst du einstellen, ab welcher Abweichung der Bus nicht me
 
 - **„Spiel nicht verbunden“:** Das Spiel läuft nicht oder die Telemetrie ist aus. `curl http://127.0.0.1:37337/world` muss Daten liefern (bei einem anderen Rechner mit dessen Adresse). Prüfe dann auch die Telemetrie-Adresse in den Tasteneinstellungen.
 - **„Keine Fahrt“:** Das Spiel läuft, aber es ist keine Linie mit Fahrplan aktiv.
-- **Die Verspätung wirkt falsch:** Öffne ein [Issue](https://github.com/jonaebert/thebus-opendeck/issues) und häng die Ausgabe dieses Befehls an, am besten während der Fahrt aufgerufen:
+- **Die Verspätung wirkt falsch:** Öffne ein [Issue](https://github.com/jonaebert/thebus-opendeck/issues) und häng die Ausgabe dieses Befehls an, am besten während der Fahrt aufgerufen (bei einem anderen Rechner mit dessen Adresse):
 
   ```bash
   for p in world player mission; do curl -s http://127.0.0.1:37337/$p; echo; done

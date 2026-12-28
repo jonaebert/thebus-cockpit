@@ -10,6 +10,8 @@ const TOLERATED_FAILURES = 2;
 
 export class Telemetry {
 	#address: string;
+	/** Zählt Adresswechsel, damit eine noch laufende Abfrage als veraltet erkannt wird. */
+	#generation = 0;
 	#onChange: (connection: Connection) => void;
 	#tracker = new TripTracker();
 	#timer: NodeJS.Timeout | undefined;
@@ -27,6 +29,7 @@ export class Telemetry {
 	setAddress(address: string): void {
 		if (address === this.#address) return;
 		this.#address = address;
+		this.#generation++;
 		this.#tracker = new TripTracker();
 		this.#failures = 0;
 		this.current = { online: false };
@@ -48,23 +51,24 @@ export class Telemetry {
 		this.#polling = true;
 		const started = Date.now();
 		const address = this.#address;
+		const generation = this.#generation;
 		let connection: Connection | undefined;
 		try {
 			// Nacheinander, um den kleinen Webserver im Spiel nicht zu belasten.
 			const world = await this.#get<RawWorld>(address, "world");
 			const player = await this.#get<RawPlayer>(address, "player");
 			const mission = await this.#get<RawMission>(address, "mission");
-			if (address === this.#address) {
+			if (generation === this.#generation) {
 				this.#failures = 0;
 				connection = { online: true, ...this.#tracker.update({ world, player, mission }) };
 			}
 		} catch {
-			if (address === this.#address && ++this.#failures > TOLERATED_FAILURES) connection = { online: false };
+			if (generation === this.#generation && ++this.#failures > TOLERATED_FAILURES) connection = { online: false };
 		}
 		this.#polling = false;
 		if (connection) this.current = connection;
 		if (!this.#active) return;
-		if (address !== this.#address) return void this.#poll();
+		if (generation !== this.#generation) return void this.#poll();
 		this.#onChange(this.current);
 		this.#timer = setTimeout(() => void this.#poll(), Math.max(100, POLL_EVERY - (Date.now() - started)));
 	}
