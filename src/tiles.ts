@@ -278,16 +278,23 @@ const WHEELCHAIR =
 	`<circle cx="67" cy="46" r="6.5" fill="${COLOR.value}"/>` +
 	`<path d="M67 59V80H84L91 98H98M69 67H82M59 70A18 18 0 1 0 77 95" stroke="${COLOR.value}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`;
 
-function requestTile({ stopRequest }: Bus): string {
+/** Kurze Meldung, wenn der Bus keinen Schalter zum Zurücksetzen hat. */
+export function noResetTile(): string {
+	return frame(label(TILES.request) + name("Zurücksetzen geht in diesem Bus nicht") + line(START, END, COLOR.track, "0.1 13.61"));
+}
+
+/** Gestrichelt heißt wie bei den Bedientasten: Diese Taste kann hier nur anzeigen. */
+function requestTile({ stopRequest }: Bus, resettable: boolean): string {
+	const dash = resettable ? "" : "0.1 13.61";
 	if (stopRequest === undefined) return idle("request", "Dieser Bus meldet nichts");
-	if (stopRequest === "none") return frame(label(TILES.request, COLOR.muted) + bigValue("Keiner", COLOR.muted) + line(START, END, COLOR.track));
+	if (stopRequest === "none") return frame(label(TILES.request, COLOR.muted) + bigValue("Keiner", COLOR.muted) + line(START, END, COLOR.track, dash));
 	// Die ganze Taste leuchtet, damit der Wunsch auch im Augenwinkel auffällt.
 	const wheelchair = stopRequest === "wheelchair";
 	return frame(
 		`<rect width="144" height="144" fill="${wheelchair ? COLOR.wheelchair : COLOR.alarm}"/>` +
 			label(wheelchair ? "Rollstuhl" : TILES.request, COLOR.value) +
 			(wheelchair ? WHEELCHAIR : bigValue("STOP")) +
-			line(START, END, COLOR.value),
+			line(START, END, COLOR.value, dash),
 	);
 }
 
@@ -454,7 +461,7 @@ export function renderTile(
 	}
 	if (kind === "speed" || kind === "request") {
 		if (!connection.bus) return idle(kind, "Kein Bus");
-		return kind === "speed" ? speedTile(connection.bus) : requestTile(connection.bus);
+		return kind === "speed" ? speedTile(connection.bus) : requestTile(connection.bus, !connection.controls || !!connection.controls.reset);
 	}
 	if (!connection.trip) return idle(kind, "Keine Fahrt");
 	const { delay, delayAtArrival } = connection.trip;

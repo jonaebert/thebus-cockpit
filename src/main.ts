@@ -5,7 +5,7 @@ import { DEFAULT_ADDRESS, parseAddress, type GlobalSettings } from "./address.ts
 import { SettingsPage } from "./settings-page.ts";
 import { openWindow } from "./settings-window.ts";
 import { Telemetry, type Connection, type Press } from "./telemetry.ts";
-import { blockedDoorTile, renderTile, TILES, type TileKind, type TileSettings } from "./tiles.ts";
+import { blockedDoorTile, noResetTile, renderTile, TILES, type TileKind, type TileSettings } from "./tiles.ts";
 
 const ACTION_PREFIX = "de.jonaebert.thebus.";
 
@@ -123,24 +123,29 @@ function draw(context: string, key: Key): void {
 
 const isControl = (kind: TileKind): kind is ControlKind => (CONTROLS as readonly string[]).includes(kind);
 
-async function press(context: string, key: Key): Promise<void> {
-	// Die Taste „Haltewunsch“ setzt den Wunsch zurück.
-	const kind = key.kind === "request" ? "reset" : isControl(key.kind) ? key.kind : undefined;
-	if (!kind) return;
-	const door = doorNumber(key.settings);
-	const held = telemetry.act(kind, key.settings);
-	key.held = held;
-	const { outcome } = await held;
-	if (outcome === "failed") socket.send(JSON.stringify({ event: "showAlert", context }));
-	if (outcome !== "blocked") return;
+function notify(context: string, key: Key, tile: string): void {
 	clearTimeout(key.noticeTimer);
-	key.notice = blockedDoorTile(door);
+	key.notice = tile;
 	draw(context, key);
 	key.noticeTimer = setTimeout(() => {
 		delete key.notice;
 		// Die Taste kann inzwischen verschwunden sein.
 		if (keys.get(context) === key) draw(context, key);
 	}, NOTICE_TIME);
+}
+
+async function press(context: string, key: Key): Promise<void> {
+	// Die Taste „Haltewunsch“ setzt den Wunsch zurück.
+	const kind = key.kind === "request" ? "reset" : isControl(key.kind) ? key.kind : undefined;
+	if (!kind) return;
+	const { current } = telemetry;
+	if (kind === "reset" && current.online && current.controls && !current.controls.reset) return notify(context, key, noResetTile());
+	const door = doorNumber(key.settings);
+	const held = telemetry.act(kind, key.settings);
+	key.held = held;
+	const { outcome } = await held;
+	if (outcome === "failed") socket.send(JSON.stringify({ event: "showAlert", context }));
+	if (outcome === "blocked") notify(context, key, blockedDoorTile(door));
 }
 
 /** Lässt los, sobald der Druck gesendet ist, auch wenn die Taste schon vorher oben war. */

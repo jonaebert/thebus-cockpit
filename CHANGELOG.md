@@ -2,6 +2,10 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.14.0
+
+- Die Taste „Haltewunsch“ zeigt mit gestricheltem Strich, wenn der Bus kein Zurücksetzen anbietet, und sagt es beim Drücken.
+
 ## 0.13.0
 
 - Eine Taste senkt den Bus ab und hebt ihn wieder an. „Nur absenken“ und „Nur anheben“ lassen sich an der Taste wählen.

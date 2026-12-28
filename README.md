@@ -40,7 +40,7 @@ Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein St
 | **Rampe** | fährt abwechselnd aus und ein, solange du die Taste hältst. Die Beschriftung zeigt den nächsten Schritt. Auch nur eine Richtung ist wählbar | die Rampe draußen ist (Mercedes eCitaro). In anderen Bussen merkt sich das Plugin seinen letzten Befehl |
 | **Innenlicht** (ein/aus, gedimmt, hell) | schaltet das Licht. MAN und Scania kennen statt gedimmt und hell nur dunkler und heller | das Licht an ist |
 | **Fahrerlicht** | schaltet um | das Licht an ist |
-| **Haltewunsch** | setzt den Wunsch zurück, wenn der Bus das anbietet | jemand aussteigen möchte |
+| **Haltewunsch** | setzt den Wunsch zurück, wenn der Bus das anbietet. Sonst ist der Strich gestrichelt, und die Taste sagt es beim Drücken | jemand aussteigen möchte |
 
 Kneeling, Rampe, Innenlicht, Fahrerlicht und das Zurücksetzen sind aus aufgezeichneten Fahrzeugdaten abgeleitet und **im Spiel noch ungetestet**.
 

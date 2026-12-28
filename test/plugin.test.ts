@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, type WebSocket } from "ws";
 import { navigate, Roadmap, type RawRoute } from "../src/navi.ts";
-import { blockedDoorTile, renderTile, type TileKind, type TileSettings } from "../src/tiles.ts";
+import { blockedDoorTile, noResetTile, renderTile, type TileKind, type TileSettings } from "../src/tiles.ts";
 import type { Trip } from "../src/trip.ts";
 
 const FOLDER = fileURLToPath(new URL("../build/de.jonaebert.thebus.sdPlugin", import.meta.url));
@@ -147,8 +147,15 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	const bus = { speed: 38.4, limit: 50, stopRequest: "stop" } as const;
 	for (const kind of ["speed", "request"] as const) {
 		send("willAppear", kind);
-		await shows(kind, renderTile(kind, { ...driving, bus }));
+		await shows(kind, renderTile(kind, { ...driving, bus, controls: { doors: [] } }));
 	}
+
+	// Ohne Schalter zum Zurücksetzen sagt die Taste das und sendet nichts.
+	send("keyDown", "request");
+	await shows("request", noResetTile());
+	await shows("request", renderTile("request", { ...driving, bus, controls: { doors: [] } }));
+	assert.equal(commands.length, 0);
+	assert.deepEqual(alerts, []);
 
 	// Bedientaste: zeigt den Zustand, sendet genau eine Aktion an den gefahrenen Bus und folgt dem Spiel.
 	const vehicle = answers["/vehicles/Current"] as Record<string, unknown>;

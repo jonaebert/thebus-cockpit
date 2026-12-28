@@ -48,6 +48,7 @@ const tiles = [
 	["request", { online: true, bus: { stopRequest: "none" } }],
 	["request", { online: true, bus: { stopRequest: "stop" } }],
 	["request", { online: true, bus: { stopRequest: "wheelchair" } }],
+	["request", { online: true, bus: { stopRequest: "stop" }, controls: { doors: [] } }],
 	["delay", { online: false }],
 	["door", controls({ on: true })],
 	["door", controls({ on: false }), { door: 2 }],
