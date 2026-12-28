@@ -1,0 +1,59 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie erwartet
+title: "Fehler: "
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du gemacht, was wurde angezeigt und was hättest du erwartet?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Plugin-Version
+      placeholder: "z. B. 0.2.6"
+    validations:
+      required: true
+  - type: dropdown
+    id: software
+    attributes:
+      label: Software
+      options:
+        - OpenDeck
+        - Elgato Stream Deck
+        - Andere
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Betriebssystem und Gerät
+      placeholder: "z. B. Linux Mint 22, Stream Deck MK.2"
+    validations:
+      required: true
+  - type: input
+    id: bus
+    attributes:
+      label: Bus
+      placeholder: "z. B. Ebusco 2.2 18m"
+  - type: input
+    id: karte
+    attributes:
+      label: Karte
+      placeholder: "z. B. Berlin"
+  - type: textarea
+    id: diagnose
+    attributes:
+      label: Diagnose
+      description: >-
+        Öffne die zentralen Einstellungen, während das Spiel läuft, klick auf „Diagnose kopieren“ und füge den Text hier ein.
+        Dieses Issue ist öffentlich. Lies den Text vorher durch und entferne, was du nicht zeigen möchtest.
+      render: text
+  - type: textarea
+    id: bilder
+    attributes:
+      label: Bildschirmfotos
+      description: Du kannst Bilder einfach in dieses Feld ziehen.

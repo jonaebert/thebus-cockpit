@@ -1,0 +1,30 @@
+name: Funktion wünschen
+description: Eine Idee für eine neue Anzeige oder Bedienung
+title: "Wunsch: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: wunsch
+    attributes:
+      label: Was wünschst du dir?
+    validations:
+      required: true
+  - type: textarea
+    id: nutzen
+    attributes:
+      label: Wobei hilft dir das im Spiel?
+    validations:
+      required: true
+  - type: input
+    id: bus
+    attributes:
+      label: Betrifft einen bestimmten Bus oder eine Karte?
+  - type: dropdown
+    id: geraet
+    attributes:
+      label: Womit würdest du es bedienen?
+      options:
+        - Tasten
+        - Drehregler (Stream Deck +)
+        - Touchstreifen (Stream Deck +)
+        - Egal
