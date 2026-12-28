@@ -6,11 +6,21 @@ import { COLOR, TILES, renderTile } from "../src/tiles.ts";
 const wrap = (body, size = 24) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" fill="none">${body}</svg>`;
 export const toPng = (svg, width) => new Resvg(svg, { fitTo: { mode: "width", value: width } }).render().asPng();
 
-/** Lenkrad: außen der Kranz, innen drei Speichen und die Nabe. */
-const wheel = (rim, spokes, width) =>
-	`<path d="M3 12H21M12 12V21" stroke="${spokes}" stroke-width="${width}" stroke-linecap="round"/>` +
-	`<circle cx="12" cy="12" r="9.4" stroke="${rim}" stroke-width="${width}"/>` +
-	`<circle cx="12" cy="12" r="3.6" fill="${spokes}"/>`;
+/** Pluginsymbol: ein Lenkrad, dessen Nabe die Front eines Busses ist. */
+const PLUGIN =
+	`<rect width="128" height="128" rx="28" fill="${COLOR.background}"/>` +
+	`<path d="M16 68H34M94 68H112M64 94V112" stroke="${COLOR.route}" stroke-width="11"/>` +
+	`<circle cx="64" cy="64" r="49" stroke="${COLOR.route}" stroke-width="11"/>` +
+	`<path d="M45 84h10v8a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4zM73 84h10v8a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4z" fill="${COLOR.value}"/>` +
+	`<rect x="39" y="35" width="50" height="55" rx="10" fill="${COLOR.value}"/>` +
+	`<rect x="45" y="48" width="38" height="23" rx="4" fill="${COLOR.background}"/>` +
+	`<rect x="53" y="39.5" width="22" height="4.5" rx="2.2" fill="${COLOR.background}"/>` +
+	`<circle cx="49.5" cy="80" r="4" fill="${COLOR.route}"/><circle cx="78.5" cy="80" r="4" fill="${COLOR.route}"/>`;
+
+/** Dasselbe Motiv einfarbig und vereinfacht; die Scheibe ist ausgespart. */
+const CATEGORY =
+	`<circle cx="12" cy="12" r="10" stroke="#fff" stroke-width="2"/><path d="M2 12.5H5.5M18.5 12.5H22" stroke="#fff" stroke-width="2"/>` +
+	`<path fill="#fff" fill-rule="evenodd" d="M9 6h6a2 2 0 0 1 2 2v8a1 1 0 0 1-1 1v1h-2v-1h-4v1H8v-1a1 1 0 0 1-1-1V8a2 2 0 0 1 2-2zM8.5 8.5v4h7v-4z"/>`;
 
 const stroke = (d) => `<path d="${d}" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
 const ACTIONS = {
@@ -25,13 +35,10 @@ const ACTIONS = {
 export function writeIcons(directory) {
 	mkdirSync(directory, { recursive: true });
 	const save = (name, data) => writeFileSync(`${directory}/${name}`, data);
-	const plugin = wrap(
-		`<rect width="32" height="32" rx="7" fill="${COLOR.background}"/><g transform="translate(2.2 2.2) scale(1.15)">${wheel(COLOR.route, COLOR.value, 2.4)}</g>`,
-		32,
-	);
+	const plugin = wrap(PLUGIN, 128);
 	save("plugin.png", toPng(plugin, 256));
 	save("plugin@2x.png", toPng(plugin, 512));
-	save("category.svg", wrap(wheel("#fff", "#fff", 2.2)));
+	save("category.svg", wrap(CATEGORY));
 	for (const kind of Object.keys(TILES)) {
 		save(`${kind}.svg`, wrap(ACTIONS[kind]));
 		save(`${kind}-key.svg`, renderTile(kind, { online: false }));
