@@ -54,6 +54,28 @@
 			const input = $("address");
 			let status;
 
+			// In OpenDeck läuft die Verbindung über das Fenster der Taste, im Browser direkt zum Plugin.
+			const viaBrowser = {
+				async status() {
+					const response = await fetch("status");
+					if (!response.ok) throw new Error();
+					return response.json();
+				},
+				async saveAddress(address) {
+					const response = await fetch("address", { method: "POST", body: JSON.stringify({ address }) });
+					if (!response.ok) throw new Error();
+					return response.json();
+				},
+			};
+			const viaKey = () => {
+				try {
+					return window.opener?.theBusSettings;
+				} catch {
+					return undefined;
+				}
+			};
+			const plugin = viaKey() ?? viaBrowser;
+
 			const clock = (s) => (s === undefined ? "Keine Daten" : new Date(s * 1000).toISOString().slice(11, 19));
 			const delay = (s) => {
 				if (s === undefined) return "Keine Daten";
@@ -69,10 +91,8 @@
 
 			async function refresh() {
 				try {
-					const response = await fetch("status");
-					if (!response.ok) throw new Error();
 					const first = !status;
-					status = await response.json();
+					status = await plugin.status();
 					if (first) {
 						input.placeholder = status.defaultAddress;
 						if (!input.value && status.address !== status.defaultAddress) input.value = status.address;
@@ -87,7 +107,7 @@
 					$("delay").textContent = trip ? delay(trip.delay) : none;
 					$("destination").textContent = trip ? `${trip.destination} (noch ${trip.stopsLeft})` : none;
 				} catch {
-					$("online").textContent = "Diese Seite ist abgelaufen. Öffne sie in OpenDeck neu über das Zahnrad.";
+					$("online").textContent = "Das Plugin antwortet nicht. Schließe diese Seite und öffne sie in OpenDeck neu.";
 					$("online").className = "bad";
 				}
 				setTimeout(refresh, 1000);
@@ -96,20 +116,29 @@
 			document.querySelector("form").addEventListener("submit", async (event) => {
 				event.preventDefault();
 				try {
-					const response = await fetch("address", { method: "POST", body: JSON.stringify({ address: input.value }) });
-					if (response.status === 422) return message("Diese Adresse ist ungültig und wurde nicht gespeichert.", "bad");
-					if (!response.ok) throw new Error();
-					const { address } = await response.json();
+					const { address } = await plugin.saveAddress(input.value);
+					if (!address) return message("Diese Adresse ist ungültig und wurde nicht gespeichert.", "bad");
 					input.value = address === input.placeholder ? "" : address;
 					message(`Gespeichert: ${address}`, "good");
 				} catch {
-					message("Speichern hat nicht geklappt. Öffne die Seite in OpenDeck neu über das Zahnrad.", "bad");
+					message("Speichern hat nicht geklappt. Öffne die Seite in OpenDeck neu.", "bad");
 				}
 			});
 
+			function copyBySelection(text) {
+				const area = document.body.appendChild(document.createElement("textarea"));
+				area.value = text;
+				area.select();
+				const done = document.execCommand("copy");
+				area.remove();
+				if (!done) throw new Error();
+			}
+
 			$("copy").addEventListener("click", async () => {
+				const text = JSON.stringify(status, null, "\t");
 				try {
-					await navigator.clipboard.writeText(JSON.stringify(status, null, "\t"));
+					// Innerhalb von OpenDeck kann die moderne Zwischenablage gesperrt sein.
+					await navigator.clipboard.writeText(text).catch(() => copyBySelection(text));
 					$("copied").textContent = "Kopiert. Du kannst die Diagnose jetzt einfügen.";
 				} catch {
 					$("copied").textContent = "Kopieren hat nicht geklappt.";

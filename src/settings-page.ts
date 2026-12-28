@@ -1,5 +1,7 @@
-// Zentrale Einstellungsseite. OpenDeck hat für Plugins kein eigenes Fenster, deshalb liefert das
-// Plugin die Seite selbst aus: nur auf diesem Rechner, nur auf Anforderung und mit geheimem Pfad.
+// Zentrale Einstellungsseite. Aus den Tasteneinstellungen erscheint sie innerhalb von OpenDeck und
+// fragt über ask(). Beim Zahnrad der Plugin-Verwaltung bietet OpenDeck kein Fenster an, deshalb
+// liefert das Plugin sie dann für den Browser aus: nur auf diesem Rechner, nur auf Anforderung und
+// mit geheimem Pfad.
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -32,6 +34,22 @@ export class SettingsPage {
 
 	get isOpen(): boolean {
 		return this.#server !== undefined;
+	}
+
+	/** Beantwortet Fragen der Seite. Eine ungültige Adresse ergibt `{}`. */
+	ask(question: { request?: string; address?: unknown }): object {
+		if (question.request === "status") {
+			return {
+				address: this.#telemetry.address,
+				defaultAddress: DEFAULT_ADDRESS,
+				connection: this.#telemetry.current,
+				raw: this.#telemetry.raw,
+			};
+		}
+		const address = question.request === "saveAddress" ? parseAddress(question.address) : undefined;
+		if (address === undefined) return {};
+		this.#hooks.saveAddress(address);
+		return { address };
 	}
 
 	/** Startet die Seite, falls nötig, und gibt ihre Adresse zurück. */
@@ -84,22 +102,15 @@ export class SettingsPage {
 			});
 			response.end(readFileSync(FILE));
 		} else if (route === "GET status") {
-			this.#json(response, 200, {
-				address: this.#telemetry.address,
-				defaultAddress: DEFAULT_ADDRESS,
-				connection: this.#telemetry.current,
-				raw: this.#telemetry.raw,
-			});
+			this.#json(response, 200, this.ask({ request: "status" }));
 		} else if (route === "POST address") {
 			let body = "";
 			for await (const chunk of request) {
 				body += chunk;
 				if (body.length > MAX_BODY) return this.#json(response, 413, {});
 			}
-			const address = parseAddress((JSON.parse(body) as { address?: unknown }).address);
-			if (address === undefined) return this.#json(response, 422, {});
-			this.#hooks.saveAddress(address);
-			this.#json(response, 200, { address });
+			const { address } = JSON.parse(body) as { address?: unknown };
+			this.#json(response, 200, this.ask({ request: "saveAddress", address }));
 		} else response.writeHead(404).end();
 	}
 

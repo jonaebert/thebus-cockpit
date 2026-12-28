@@ -1,4 +1,4 @@
-// Adresse der Telemetrie-Schnittstelle. Wird vom Plugin und von den Tasteneinstellungen benutzt.
+// Adresse der Telemetrie-Schnittstelle. Gilt für alle Tasten gemeinsam.
 
 export const DEFAULT_ADDRESS = "127.0.0.1:37337";
 const DEFAULT_PORT = 37337;

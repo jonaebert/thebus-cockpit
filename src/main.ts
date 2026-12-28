@@ -18,7 +18,7 @@ interface DeckEvent {
 	event: string;
 	action?: string;
 	context?: string;
-	payload?: { settings?: TileSettings & GlobalSettings };
+	payload?: { settings?: TileSettings & GlobalSettings; id?: number; request?: string; address?: unknown };
 }
 
 function argument(name: string): string {
@@ -63,11 +63,17 @@ function handle(message: DeckEvent): void {
 		return;
 	}
 	if (event === "showSettingsInterface") {
-		// Kommt vom Zahnrad in der Plugin-Verwaltung von OpenDeck.
+		// Kommt vom Zahnrad in der Plugin-Verwaltung von OpenDeck. Dort ist nur der Browser möglich.
 		void settingsPage.open().then((url) => socket.send(JSON.stringify({ event: "openUrl", payload: { url } })));
 		return;
 	}
 	if (!context) return;
+	if (event === "sendToPlugin") {
+		const answer = settingsPage.ask(message.payload ?? {});
+		const payload = { id: message.payload?.id, answer };
+		socket.send(JSON.stringify({ event: "sendToPropertyInspector", action, context, payload }));
+		return;
+	}
 	if (event === "willAppear") {
 		const kind = action.slice(ACTION_PREFIX.length);
 		if (!action.startsWith(ACTION_PREFIX) || !Object.hasOwn(TILES, kind)) return;

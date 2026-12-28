@@ -57,11 +57,13 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	let askedFor: string | undefined;
 	let openedUrl: string | undefined;
 	let saved: unknown;
+	const toInspector: unknown[] = [];
 	const registered = new Promise<Record<string, unknown>>((resolve) =>
 		deck.on("connection", (connection) => {
 			socket = connection;
 			connection.on("message", (data) => {
 				const message = JSON.parse(String(data));
+				if (message.event === "sendToPropertyInspector") return void toInspector.push(message);
 				if (message.event === "openUrl") return void (openedUrl = message.payload.url);
 				if (message.event === "setGlobalSettings") return void (saved = message);
 				if (message.event === "getGlobalSettings") return void (askedFor = message.context);
@@ -140,12 +142,20 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	assert.equal(status.connection.trip.delay, 135);
 	assert.deepEqual(status.raw, { world: answers["/world"], player: answers["/player"], mission: answers["/mission"] });
 	assert.equal((await fetch(new URL("/status", openedUrl))).status, 404, "ohne geheimen Pfad kein Zugriff");
-	assert.equal((await post("kaputt!")).status, 422);
+	assert.deepEqual(await (await post("kaputt!")).json(), {});
 	assert.equal(saved, undefined);
 	const other = `127.0.0.1:${(otherGame.address() as AddressInfo).port}`;
-	assert.equal((await post(other)).status, 200);
+	assert.deepEqual(await (await post(other)).json(), { address: other });
 	await shows("clock", renderTile("clock", { online: true, clock: 78330 }));
 	assert.deepEqual(saved, { event: "setGlobalSettings", context: "de.jonaebert.thebus.sdPlugin", payload: { address: other } });
+
+	const ask = (payload: object) =>
+		socket.send(JSON.stringify({ event: "sendToPlugin", action: "de.jonaebert.thebus.clock", context: "clock", payload }));
+	ask({ id: 7, request: "saveAddress", address: "" });
+	await shows("clock", renderTile("clock", driving));
+	assert.deepEqual(toInspector, [
+		{ event: "sendToPropertyInspector", action: "de.jonaebert.thebus.clock", context: "clock", payload: { id: 7, answer: { address: "127.0.0.1:37337" } } },
+	]);
 
 	const exit = once(plugin, "exit");
 	socket.close();

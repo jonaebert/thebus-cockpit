@@ -37,15 +37,6 @@ await build({
 // Ohne diese Datei würde eine package.json in einem übergeordneten Ordner das Modulformat bestimmen.
 writeFileSync(join(target, "bin/package.json"), '{ "type": "commonjs" }\n');
 
-await build({
-	entryPoints: [join(root, "src/inspector.js")],
-	outfile: join(target, "inspector/inspector.js"),
-	bundle: true,
-	platform: "browser",
-	target: "es2022",
-	format: "iife",
-});
-
 mkdirSync(join(target, "licenses"), { recursive: true });
 cpSync(join(root, "LICENSE"), join(target, "LICENSE"));
 cpSync(join(root, "assets/fonts/OFL.txt"), join(target, "licenses/Barlow-OFL.txt"));
