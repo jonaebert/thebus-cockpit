@@ -168,6 +168,12 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 		assert.ok(Date.now() < end, "Ohne passende Aktion fehlt der Hinweis");
 	}
 	assert.deepEqual(alerts, ["warning"]);
+	// Das Spiel lehnt manches mit Status 200 ab.
+	answers["/vehicles/BP_Bus_C_1/sendevent?event=FixingBrake"] = "Action Failed";
+	send("keyDown", "parkbrake");
+	for (const end = Date.now() + 8000; alerts.length < 2; await new Promise((r) => setTimeout(r, 20))) {
+		assert.ok(Date.now() < end, "Eine abgelehnte Aktion bleibt unbemerkt");
+	}
 	send("willDisappear", "parkbrake");
 	send("willDisappear", "warning");
 
@@ -271,7 +277,7 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 		status = (await (await fetch(`${openedUrl}status`)).json()) as Status;
 	}
 	assert.equal(status.connection.trip.delay, 135);
-	const lastAction = { control: "warning", events: [], answers: [] };
+	const lastAction = { control: "parkbrake", events: ["FixingBrake"], answers: ['200 "Action Failed"'] };
 	const { vehicle: _, ...rest } = status.raw;
 	assert.deepEqual(rest, { world: answers["/world"], player: answers["/player"], mission: answers["/mission"], lastAction });
 	assert.equal((await fetch(new URL("/status", openedUrl))).status, 404, "ohne geheimen Pfad kein Zugriff");

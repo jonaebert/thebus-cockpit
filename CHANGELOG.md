@@ -2,6 +2,11 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.5.2
+
+- Wird bei offener Tür ein Flügel gesperrt, bleibt er in der Anzeige offen, mit Schloss.
+- Lehnt das Spiel eine Aktion ab, zeigt die Taste das Warnzeichen.
+
 ## 0.5.1
 
 - Die Türfreigabe zeigt eine offene Tür nur noch, wenn für diese Tür keine eigene Taste zu sehen ist.

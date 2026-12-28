@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pickVehicle } from "../src/bus.ts";
-import { readControls } from "../src/controls.ts";
+import { readControls, WingMemory } from "../src/controls.ts";
 
 const button = (Name: string, State: string, ...Actions: string[]) => ({ Name, State, Actions });
 const door = (Name: string, Open = "false") => ({ Name, Open });
@@ -37,11 +37,28 @@ test("Gesperrte Flügel der vorderen Tür, wie im Solaris", () => {
 	assert.deepEqual(front("Primary", "Secondary"), ["right"]);
 	assert.deepEqual(front("Secondary", "Secondary"), ["left", "right"]);
 	assert.equal(front("Primary", "Primary"), undefined);
-	const both = (Progress: string) =>
-		read({ Doors: [{ Name: "Door Front", Open: "true", Progress }], Buttons: [button("Door Lock Right", "Secondary", "LockRightDoor")] })
-			.doors[0]?.bothOpen;
-	assert.equal(both("0.5"), undefined);
-	assert.equal(both("1.0"), true);
+});
+
+test("Sperren bei offener Tür bewegt keinen Flügel", () => {
+	const memory = new WingMemory();
+	const front = (open: string, left: string, right: string, Progress = "0.5", vehicle = "bus") => {
+		const controls = read({
+			Doors: [{ Name: "Door Front", Open: open, Progress }],
+			Buttons: [button("Door Lock Left", left, "LockLeftDoor"), button("Door Lock Right", right, "LockRightDoor")],
+		});
+		memory.apply(controls, vehicle);
+		return controls.doors[0]!;
+	};
+	const locked = "Secondary";
+	const free = "Primary";
+	// Rechts gesperrt geöffnet, dann links gesperrt und rechts freigegeben: Links bleibt offen.
+	assert.deepEqual(front("true", free, locked).wings, ["left"]);
+	assert.deepEqual(front("true", locked, free), { on: true, events: [], locked: ["left"], wings: ["left"] });
+	// Nach dem Schließen zählt beim nächsten Öffnen die neue Sperre.
+	assert.equal(front("false", locked, free, "0.0").wings, undefined);
+	assert.deepEqual(front("true", locked, free).wings, ["right"]);
+	assert.deepEqual(front("true", locked, free, "1.0").wings, ["left", "right"]);
+	assert.deepEqual(front("true", free, locked, "0.5", "anderer").wings, ["left"]);
 });
 
 test("Türen: ohne Schalter nur Anzeige, ohne Tür nichts", () => {

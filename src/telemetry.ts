@@ -1,5 +1,5 @@
 // Fragt die Telemetrie-Schnittstelle von The Bus ab, solange mindestens eine Taste sichtbar ist.
-import { readControls, type ControlKind, type Controls } from "./controls.ts";
+import { readControls, WingMemory, type ControlKind, type Controls } from "./controls.ts";
 import { pickVehicle, readBus, type Bus, type RawVehicle } from "./bus.ts";
 import { navigate, Roadmap, type Navi, type Point, type RawRoadmap, type RawRoute } from "./navi.ts";
 import { parsePosition, TripTracker, type GameState, type RawMission, type RawPlayer, type RawWorld, type Snapshot } from "./trip.ts";
@@ -24,6 +24,7 @@ export class Telemetry {
 	#generation = 0;
 	#onChange: (connection: Connection) => void;
 	#tracker = new TripTracker();
+	#wings = new WingMemory();
 	#timer: NodeJS.Timeout | undefined;
 	#active = false;
 	#polling = false;
@@ -55,6 +56,7 @@ export class Telemetry {
 		this.#address = address;
 		this.#generation++;
 		this.#tracker = new TripTracker();
+		this.#wings = new WingMemory();
 		this.#failures = 0;
 		this.#forgetRoadmap();
 		this.current = { online: false };
@@ -76,6 +78,8 @@ export class Telemetry {
 	/** Die Fahrzeugdaten werden nur abgefragt, wenn eine Taste sie braucht. */
 	setBus(wanted: boolean): void {
 		this.#wantsBus = wanted;
+		// Ohne laufende Abfrage kann die Tür unbemerkt zu und wieder auf gegangen sein.
+		if (!wanted) this.#wings = new WingMemory();
 	}
 
 	setActive(active: boolean): void {
@@ -108,8 +112,10 @@ export class Telemetry {
 			if (i > 0) await new Promise((resolve) => setTimeout(resolve, BETWEEN_EVENTS));
 			const url = `http://${address}/vehicles/${vehicle}/sendevent?event=${encodeURIComponent(event)}`;
 			const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) });
-			answers.push(`${response.status} ${(await response.text()).slice(0, 200)}`);
-			if (!response.ok) return false;
+			const answer = (await response.text()).slice(0, 200);
+			answers.push(`${response.status} ${answer}`);
+			// Abgelehnte Aktionen meldet das Spiel trotzdem mit Status 200.
+			if (!response.ok || /failed/i.test(answer)) return false;
 		}
 		setTimeout(() => this.setActive(this.#active), REFRESH_AFTER);
 		return events.length > 0;
@@ -139,6 +145,8 @@ export class Telemetry {
 				if (this.#wantsBus) {
 					connection.bus = readBus(vehicle);
 					connection.controls = readControls(vehicle);
+					const player = this.raw.player as { CurrentVehicle?: unknown } | undefined;
+					this.#wings.apply(connection.controls, String(player?.CurrentVehicle));
 				}
 				if (this.#wantsNavi) connection.navi = this.#navigate(state, route, address);
 			}

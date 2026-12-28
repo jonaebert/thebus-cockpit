@@ -307,12 +307,13 @@ const badge = (x: number) =>
 	`<rect x="${x - 8}" y="64" width="16" height="24" rx="4" fill="${COLOR.late}"/>` + padlock(x);
 
 /** Zwei Türflügel im Rahmen. Offen stehen sie an den Seiten, gesperrte sind rot. */
-function doorSymbol(open: boolean, color: string, locked: Wing[] = [], bothOpen = false): string {
+function doorSymbol(open: boolean, color: string, locked: Wing[] = [], wings?: Wing[]): string {
 	const leaf = (x: number, width: number, fill: string) => `<rect x="${x}" y="49" width="${width}" height="50" rx="3" fill="${fill}"/>`;
 	const wing = (side: Wing, closedAt: number, openAt: number) => {
-		if (!locked.includes(side)) return open ? leaf(openAt, 9, color) : leaf(closedAt, 23, color);
-		// Steht der gesperrte Flügel doch offen, sitzt das Schloss neben ihm.
-		if (bothOpen) return leaf(openAt, 9, COLOR.late) + badge(side === "left" ? 64 : 80);
+		const moved = open && (wings ? wings.includes(side) : !locked.includes(side));
+		if (!locked.includes(side)) return moved ? leaf(openAt, 9, color) : leaf(closedAt, 23, color);
+		// Steht der gesperrte Flügel noch offen, sitzt das Schloss auf dem Rahmen daneben.
+		if (moved) return leaf(openAt, 9, COLOR.late) + badge(openAt + 4.5);
 		return leaf(closedAt, 23, COLOR.late) + padlock(closedAt + 11.5);
 	};
 	return stroke("M40 101V47H104V101", color, 6) + wing("left", 47, 46) + wing("right", 74, 89);
@@ -324,7 +325,7 @@ const arrow = (color: string) =>
 interface Look {
 	/** Farbe, solange die Funktion an ist. */
 	color: string;
-	symbol(on: boolean, color: string, locked?: Wing[], bothOpen?: boolean): string;
+	symbol(on: boolean, color: string, locked?: Wing[], wings?: Wing[]): string;
 }
 
 const LOOKS: Record<ControlKind, Look> = {
@@ -373,7 +374,7 @@ function controlTile(kind: ControlKind, controls: Controls, settings: TileSettin
 	const word = kind === "door" && control.on !== undefined ? (on ? "offen" : "zu") : "";
 	return frame(
 		(word ? header(title, word, fill) : label(title, on ? color : COLOR.label)) +
-			symbol(on, fill, control.locked, control.bothOpen) +
+			symbol(on, fill, control.locked, control.wings) +
 			line(START, END, on ? color : COLOR.track, control.events.length ? "" : "0.1 13.61"),
 	);
 }

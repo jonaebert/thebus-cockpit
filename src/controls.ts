@@ -12,11 +12,12 @@ export interface Control {
 	events: string[];
 	/** Gesperrte Flügel der vorderen Tür. Fehlt, wenn keiner gesperrt ist oder der Bus es nicht meldet. */
 	locked?: Wing[];
-	/** Trotz Sperre stehen beide Flügel offen, zum Beispiel weil erst danach gesperrt wurde. */
-	bothOpen?: boolean;
+	/** Flügel, die offen stehen. Nur bei offener Tür in Bussen, die Sperren je Flügel melden. */
+	wings?: Wing[];
 }
 
 export type Wing = "left" | "right";
+const WINGS: readonly Wing[] = ["left", "right"];
 
 /** `undefined` heißt: Dieser Bus hat die Funktion nicht. */
 export interface Controls extends Partial<Record<Exclude<ControlKind, "door">, Control>> {
@@ -89,12 +90,14 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 
 	// Nur eigene Schalter je Flügel sind eindeutig. Busse mit einem Schalter für drei Stellungen
 	// melden Werte, aus denen die Seite nicht sicher hervorgeht.
-	const locked = (["left", "right"] as const).filter((wing) => switched(buttonWith(wing === "left" ? "LockLeftDoor" : "LockRightDoor")));
+	const lockAction = (wing: Wing) => (wing === "left" ? "LockLeftDoor" : "LockRightDoor");
+	const locked = WINGS.filter((wing) => switched(buttonWith(lockAction(wing))));
 	const front = controls.doors[0];
-	if (front && locked.length) {
-		front.locked = locked;
+	if (front && locked.length) front.locked = locked;
+	if (front?.on && WINGS.some((wing) => buttonWith(lockAction(wing)))) {
 		// Der Weg der Tür steht bei 0,5, wenn nur ein Flügel offen ist, und bei 1, wenn beide offen sind.
-		if (front.on && (doors.find(({ name }) => DOORS[0]!.name.test(name))?.progress ?? 0) > 0.6) front.bothOpen = true;
+		const progress = doors.find(({ name }) => DOORS[0]!.name.test(name))?.progress ?? 0;
+		front.wings = progress > 0.6 ? [...WINGS] : WINGS.filter((wing) => !locked.includes(wing));
 	}
 
 	const add = (kind: Exclude<ControlKind, "door">, on: boolean | undefined, events: string[]) => {
@@ -128,4 +131,23 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 		}
 	}
 	return controls;
+}
+
+/**
+ * Eine Sperre bewegt eine offene Tür nicht. Welcher Flügel offen ist, entscheidet sich beim Öffnen,
+ * und das Spiel nennt ihn nicht. Deshalb merkt sich das Plugin den Stand von diesem Moment.
+ */
+export class WingMemory {
+	#vehicle: string | undefined;
+	#wings: Wing[] | undefined;
+
+	apply(controls: Controls | undefined, vehicle: string): void {
+		const front = controls?.doors[0];
+		if (vehicle !== this.#vehicle || !front?.wings) this.#wings = undefined;
+		this.#vehicle = vehicle;
+		if (!front?.wings) return;
+		// Stehen beide offen, ist es eindeutig.
+		if (!this.#wings || front.wings.length === WINGS.length) this.#wings = front.wings;
+		front.wings = this.#wings;
+	}
 }

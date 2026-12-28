@@ -43,7 +43,7 @@ const tiles = [
 	["delay", { online: false }],
 	["door", controls({ on: true })],
 	["door", controls({ on: false }), { door: 2 }],
-	["door", controls({ on: true, locked: ["left"] })],
+	["door", controls({ on: true, locked: ["left"], wings: ["right"] })],
 	["door", controls({ on: false, locked: ["right"] })],
 	["clearance", { online: true, controls: { clearance: { on: true, events: ["Aktion"] }, doors: [] } }],
 	["clearance", { online: true, controls: { clearance: { on: true, events: ["Aktion"] }, doors: [{ on: false }, { on: true }] } }],
