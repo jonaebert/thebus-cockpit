@@ -116,9 +116,11 @@
 			document.querySelector("form").addEventListener("submit", async (event) => {
 				event.preventDefault();
 				try {
-					const { address } = await plugin.saveAddress(input.value);
+					const entered = input.value;
+					const { address } = await plugin.saveAddress(entered);
 					if (!address) return message("Diese Adresse ist ungültig und wurde nicht gespeichert.", "bad");
-					input.value = address === input.placeholder ? "" : address;
+					// Wer beim Speichern schon weitertippt, behält seine Eingabe.
+					if (input.value === entered) input.value = address === input.placeholder ? "" : address;
 					message(`Gespeichert: ${address}`, "good");
 				} catch {
 					message("Speichern hat nicht geklappt. Öffne die Seite in OpenDeck neu.", "bad");

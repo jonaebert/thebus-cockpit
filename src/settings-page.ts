@@ -24,6 +24,8 @@ export class SettingsPage {
 	#telemetry: Telemetry;
 	#hooks: Hooks;
 	#server: Server | undefined;
+	/** Läuft der Start noch, warten alle Aufrufe auf denselben. */
+	#started: Promise<void> | undefined;
 	#path = "";
 	#timer: NodeJS.Timeout | undefined;
 
@@ -54,23 +56,28 @@ export class SettingsPage {
 
 	/** Startet die Seite, falls nötig, und gibt ihre Adresse zurück. */
 	async open(): Promise<string> {
-		if (!this.#server) {
-			const server = createServer((request, response) => {
-				this.#answer(request, response).catch(() => response.writeHead(400).end());
-			});
-			this.#server = server;
-			this.#path = `/${randomBytes(16).toString("hex")}/`;
+		this.#started ??= this.#start();
+		await this.#started;
+		this.#keepOpen();
+		return `http://${this.#host()}${this.#path}`;
+	}
+
+	async #start(): Promise<void> {
+		const server = createServer((request, response) => {
+			this.#answer(request, response).catch(() => response.writeHead(400).end());
+		});
+		this.#path = `/${randomBytes(16).toString("hex")}/`;
+		try {
 			await new Promise<void>((resolve, reject) => {
 				server.once("error", reject);
 				server.listen(0, "127.0.0.1", resolve);
-			}).catch((error: unknown) => {
-				this.#server = undefined;
-				throw error;
 			});
-			this.#hooks.onOpenChange();
+		} catch (error) {
+			this.#started = undefined;
+			throw error;
 		}
-		this.#keepOpen();
-		return `http://${this.#host()}${this.#path}`;
+		this.#server = server;
+		this.#hooks.onOpenChange();
 	}
 
 	#host(): string {
@@ -83,6 +90,7 @@ export class SettingsPage {
 			this.#server?.close();
 			this.#server?.closeAllConnections();
 			this.#server = undefined;
+			this.#started = undefined;
 			this.#hooks.onOpenChange();
 		}, CLOSE_AFTER);
 	}

@@ -127,13 +127,21 @@ function findNext(mission: RawMission, stops: RawStop[]): number {
 		});
 		return matches.sort((a, b) => Math.abs(a - (reported ?? 0)) - Math.abs(b - (reported ?? 0)))[0];
 	};
+	// Der erreichte Halt kann doppelt in der Liste stehen, dann zählt erst der Eintrag dahinter.
+	const after = (index: number): number => {
+		const same = (a?: RawStop, b?: RawStop) =>
+			a && b && a.StopName === b.StopName && a.ArrivalTime === b.ArrivalTime && a.DepartureTime === b.DepartureTime;
+		let following = index + 1;
+		while (same(stops[index], stops[following])) following++;
+		return following;
+	};
 	const next = parseIndex(mission.NextStopIndex);
 	const reached = parseIndex(mission.LastStopReachedIndex);
 	const found = find(mission.NextStop, next);
 	if (found !== undefined) return found;
 	const passed = find(mission.LastStopReached, reached);
-	if (passed !== undefined) return passed + 1;
-	return next ?? (reached ?? -1) + 1;
+	if (passed !== undefined) return after(passed);
+	return next ?? after(reached ?? -1);
 }
 
 const sameStop = (a: Stop, b: Stop) => a.name === b.name && a.arrival === b.arrival && a.departure === b.departure;
@@ -183,6 +191,7 @@ export class TripTracker {
 			const stop = parseStop(raw);
 			const previous = stops.at(-1);
 			if (!previous || !sameStop(previous, stop)) stops.push(stop);
+			else previous.position ??= stop.position;
 			return stops.length - 1;
 		});
 		const next = position[findNext(snapshot.mission!, rawStops)] ?? stops.length - 1;

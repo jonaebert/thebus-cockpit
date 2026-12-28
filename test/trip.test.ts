@@ -116,6 +116,14 @@ describe("Datenformat neuerer Spielversionen", () => {
 		const mission = { Stops: list, NextStop: {}, LastStopReached: list[2], NextStopIndex: 9 };
 		assert.equal(at(new TripTracker(), "08:03:30", 52.515, mission).trip?.stop, "Brücke");
 	});
+	test("vom doppelten Start geht es zum nächsten echten Halt", () => {
+		const mission = { Stops: list, NextStop: {}, LastStopReached: list[0], LastStopReachedIndex: 0, NextStopIndex: 2 };
+		assert.equal(at(new TripTracker(), "08:01:00", 52.505, mission).trip?.stop, "Markt");
+	});
+	test("doppelter Halt behält die Position, die nur einer der Einträge hat", () => {
+		const Stops = [{ ...list[0]!, GeoLocation: undefined }, ...list.slice(1)];
+		assert.equal(at(new TripTracker(), "07:55:00", 52.5, { Stops, NextStop: list[1], NextStopIndex: 1 }).trip?.atStop, true);
+	});
 	test("doppelter Start und doppelte Endstation", () => {
 		const start = at(new TripTracker(), "07:55:00", 52.5, { Stops: list, NextStop: list[1], NextStopIndex: 1 }).trip!;
 		assert.equal(start.delay, 0);

@@ -55,7 +55,7 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	let sent = 0;
 	let socket!: WebSocket;
 	let askedFor: string | undefined;
-	let openedUrl: string | undefined;
+	const openedUrls: string[] = [];
 	let saved: unknown;
 	const toInspector: unknown[] = [];
 	const registered = new Promise<Record<string, unknown>>((resolve) =>
@@ -64,7 +64,7 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 			connection.on("message", (data) => {
 				const message = JSON.parse(String(data));
 				if (message.event === "sendToPropertyInspector") return void toInspector.push(message);
-				if (message.event === "openUrl") return void (openedUrl = message.payload.url);
+				if (message.event === "openUrl") return void openedUrls.push(message.payload.url);
 				if (message.event === "setGlobalSettings") return void (saved = message);
 				if (message.event === "getGlobalSettings") return void (askedFor = message.context);
 				if (message.event !== "setImage") return resolve(message);
@@ -134,8 +134,15 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 
 	send("willAppear", "clock");
 	await shows("clock", renderTile("clock", driving));
-	socket.send(JSON.stringify({ event: "showSettingsInterface" }));
-	while (!openedUrl) await new Promise((r) => setTimeout(r, 20));
+	// Ein doppelter Klick darf keine zweite oder unfertige Seite öffnen.
+	for (let i = 0; i < 2; i++) socket.send(JSON.stringify({ event: "showSettingsInterface" }));
+	const openLimit = Date.now() + 8000;
+	while (openedUrls.length < 2) {
+		assert.ok(Date.now() < openLimit, "Die Einstellungsseite wird nicht geöffnet");
+		await new Promise((r) => setTimeout(r, 20));
+	}
+	const openedUrl = openedUrls[0]!;
+	assert.equal(openedUrls[1], openedUrl);
 	const post = (address: string) => fetch(`${openedUrl}address`, { method: "POST", body: JSON.stringify({ address }) });
 	assert.match(await (await fetch(openedUrl)).text(), /Telemetrie-Adresse/);
 	const status = (await (await fetch(`${openedUrl}status`)).json()) as { connection: { trip: Trip }; raw: unknown };
