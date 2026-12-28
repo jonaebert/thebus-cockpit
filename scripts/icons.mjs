@@ -39,6 +39,10 @@ const ACTIONS = {
 	left: stroke("M3 12l8-7v4h10v6H11v4z"),
 	right: stroke("M21 12l-8-7v4H3v6h10v4z"),
 	warning: stroke("M12 4l9 16H3zM12 10v4M12 17v.1"),
+	kneel: stroke("M3 7h11v9H3zM3 11h11M19 6v11M16.5 14.5L19 17l2.5-2.5M6 19v.1M11 19v.1"),
+	ramp: stroke("M4 20V4h6v11l11 5H4"),
+	light: stroke("M12 4v3M5 14a7 6 0 0114 0zM12 17v3M7 17l-2 2M17 17l2 2"),
+	driverlight: `<circle cx="12" cy="15" r="6" stroke="#fff" stroke-width="2"/>` + stroke("M6 15h12M12 15v6M12 3v3M6 5l2 2M18 5l-2 2"),
 };
 
 export function writeIcons(directory) {

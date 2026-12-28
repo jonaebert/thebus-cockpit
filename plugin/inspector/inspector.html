@@ -50,6 +50,38 @@
 				</select>
 			</label>
 		</section>
+		<section id="kneel" hidden>
+			<label>
+				<span>Funktion</span>
+				<select name="kneel">
+					<option value="down" selected>Absenken</option>
+					<option value="up">Anheben</option>
+					<option value="auto">Automatisches Kneeling</option>
+				</select>
+			</label>
+			<p>Absenken und Anheben wirken wie der Schalter im Bus: so lange, wie du die Taste hältst.</p>
+		</section>
+		<section id="ramp" hidden>
+			<label>
+				<span>Funktion</span>
+				<select name="ramp">
+					<option value="out" selected>Ausfahren</option>
+					<option value="in">Einfahren</option>
+				</select>
+			</label>
+			<p>Halte die Taste gedrückt, wie den Schalter im Bus.</p>
+		</section>
+		<section id="light" hidden>
+			<label>
+				<span>Funktion</span>
+				<select name="light">
+					<option value="toggle" selected>Ein und aus</option>
+					<option value="dim">Gedimmt (oder dunkler)</option>
+					<option value="bright">Hell (oder heller)</option>
+				</select>
+			</label>
+			<p>Manche Busse kennen nur „heller“ und „dunkler“. Dann steht das auf der Taste.</p>
+		</section>
 		<section id="blink" data-for="left right warning" hidden>
 			<p>Diese Taste blinkt, solange der Blinker an ist. Für alle Blinker abschalten kannst du das in den zentralen Einstellungen mit „Animationen reduzieren“.</p>
 		</section>

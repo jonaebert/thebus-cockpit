@@ -15,6 +15,14 @@ const navi = {
 	turn: { direction: "right", metres: 70 },
 	stop: { at: [60, 78], metres: 130 },
 };
+const comfort = (change) => {
+	const control = { events: ["Aktion"], ...change };
+	const all = (...names) => Object.fromEntries(names.map((name) => [name, control]));
+	return {
+		online: true,
+		controls: { doors: [], kneel: all("down", "up", "auto"), ramp: all("out", "in"), light: all("toggle", "dim", "bright"), driverlight: control },
+	};
+};
 const controls = (change) => {
 	const control = { events: ["Aktion"], ...change };
 	const all = Object.fromEntries(["clearance", "parkbrake", "stopbrake", "left", "right", "warning"].map((kind) => [kind, control]));
@@ -54,6 +62,15 @@ const tiles = [
 	["warning", controls({ on: true })],
 	["door", controls({ on: false, events: [] }), { door: 3 }],
 	["door", { online: true, controls: { doors: [] } }, { door: 4 }],
+	["kneel", comfort({})],
+	["kneel", comfort({}), { kneel: "up" }],
+	["kneel", comfort({ on: true }), { kneel: "auto" }],
+	["ramp", comfort({})],
+	["ramp", comfort({}), { ramp: "in" }],
+	["light", comfort({ on: true })],
+	["light", comfort({ on: false }), { light: "dim" }],
+	["light", comfort({ on: true }), { light: "bright" }],
+	["driverlight", comfort({ on: true })],
 ];
 const columns = 5, size = 144, gap = 16;
 const width = columns * (size + gap) + gap;

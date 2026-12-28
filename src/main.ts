@@ -1,11 +1,11 @@
 // Einstiegspunkt: verbindet OpenDeck (oder die Stream-Deck-Software) mit der Telemetrie des Spiels.
 import { WebSocket } from "ws";
-import { CONTROLS, type ControlKind } from "./controls.ts";
+import { CONTROLS, doorNumber, type ControlKind } from "./controls.ts";
 import { DEFAULT_ADDRESS, parseAddress, type GlobalSettings } from "./address.ts";
 import { SettingsPage } from "./settings-page.ts";
 import { openWindow } from "./settings-window.ts";
-import { Telemetry, type Connection } from "./telemetry.ts";
-import { blockedDoorTile, doorNumber, renderTile, TILES, type TileKind, type TileSettings } from "./tiles.ts";
+import { Telemetry, type Connection, type Press } from "./telemetry.ts";
+import { blockedDoorTile, renderTile, TILES, type TileKind, type TileSettings } from "./tiles.ts";
 
 const ACTION_PREFIX = "de.jonaebert.thebus.";
 
@@ -17,6 +17,8 @@ interface Key {
 	/** Meldung, die kurz anstelle der Kachel steht. */
 	notice?: string;
 	noticeTimer?: NodeJS.Timeout;
+	/** Der laufende Tastendruck, solange die Taste gehalten wird. */
+	held?: Promise<Press>;
 }
 
 interface DeckEvent {
@@ -122,9 +124,13 @@ function draw(context: string, key: Key): void {
 const isControl = (kind: TileKind): kind is ControlKind => (CONTROLS as readonly string[]).includes(kind);
 
 async function press(context: string, key: Key): Promise<void> {
-	if (!isControl(key.kind)) return;
+	// Die Taste „Haltewunsch“ setzt den Wunsch zurück.
+	const kind = key.kind === "request" ? "reset" : isControl(key.kind) ? key.kind : undefined;
+	if (!kind) return;
 	const door = doorNumber(key.settings);
-	const outcome = await telemetry.act(key.kind, door);
+	const held = telemetry.act(kind, key.settings);
+	key.held = held;
+	const { outcome } = await held;
 	if (outcome === "failed") socket.send(JSON.stringify({ event: "showAlert", context }));
 	if (outcome !== "blocked") return;
 	clearTimeout(key.noticeTimer);
@@ -135,6 +141,12 @@ async function press(context: string, key: Key): Promise<void> {
 		// Die Taste kann inzwischen verschwunden sein.
 		if (keys.get(context) === key) draw(context, key);
 	}, NOTICE_TIME);
+}
+
+/** Lässt los, sobald der Druck gesendet ist, auch wenn die Taste schon vorher oben war. */
+function release(key: Key | undefined): void {
+	void key?.held?.then((press) => press.release?.());
+	delete key?.held;
 }
 
 function handle(message: DeckEvent): void {
@@ -159,6 +171,7 @@ function handle(message: DeckEvent): void {
 		const key = keys.get(context);
 		return void (key && press(context, key));
 	}
+	if (event === "keyUp") return release(keys.get(context));
 	if (event === "willAppear") {
 		const kind = action.slice(ACTION_PREFIX.length);
 		if (!action.startsWith(ACTION_PREFIX) || !Object.hasOwn(TILES, kind)) return;
@@ -171,6 +184,8 @@ function handle(message: DeckEvent): void {
 		key.settings = message.payload?.settings ?? {};
 		draw(context, key);
 	} else if (event === "willDisappear") {
+		// Beim Seitenwechsel kommt kein Loslassen mehr.
+		release(keys.get(context));
 		keys.delete(context);
 	} else return;
 	updateActivity();

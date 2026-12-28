@@ -1,5 +1,5 @@
 // Fragt die Telemetrie-Schnittstelle von The Bus ab, solange mindestens eine Taste sichtbar ist.
-import { readControls, WingMemory, type ControlKind, type Controls } from "./controls.ts";
+import { doorNumber, readControls, select, WingMemory, type Choice, type ControlKind, type Controls } from "./controls.ts";
 import { pickVehicle, readBus, type Bus, type RawVehicle } from "./bus.ts";
 import { navigate, Roadmap, type Navi, type Point, type RawRoadmap, type RawRoute } from "./navi.ts";
 import { parsePosition, TripTracker, type GameState, type RawMission, type RawPlayer, type RawWorld, type Snapshot } from "./trip.ts";
@@ -11,6 +11,8 @@ const TIMEOUT = 2500;
 /** Das Straßennetz ist mehrere Megabyte groß. */
 /** Zeit zwischen zwei Aktionen, damit das Spiel jede einzeln annimmt. */
 const BETWEEN_EVENTS = 200;
+/** Länger bleibt kein Taster im Spiel gedrückt, auch wenn das Loslassen nie ankommt. */
+const LONGEST_HOLD = 10_000;
 /** So kurz nach einem Tastendruck wird der neue Zustand abgefragt. */
 const REFRESH_AFTER = 250;
 const ROADMAP_TIMEOUT = 20_000;
@@ -20,6 +22,12 @@ const TOLERATED_FAILURES = 2;
 
 /** „blocked“: gesendet, aber der Bus lässt die Funktion gerade nicht zu. */
 export type Outcome = "sent" | "blocked" | "failed";
+
+export interface Press {
+	outcome: Outcome;
+	/** Lässt einen gehaltenen Taster wieder los. Mehrfaches Aufrufen schadet nicht. */
+	release?: () => Promise<unknown>;
+}
 
 export class Telemetry {
 	#address: string;
@@ -97,14 +105,19 @@ export class Telemetry {
 	}
 
 	/** Betätigt eine Funktion im gefahrenen Bus. */
-	act(kind: ControlKind, door = 1): Promise<Outcome> {
-		const run = this.#actions.then(() => this.#send(kind, door).catch((): Outcome => "failed"));
+	act(kind: ControlKind | "reset", choice: Choice = {}): Promise<Press> {
+		return this.#queue(() => this.#send(kind, choice).catch((): Press => ({ outcome: "failed" })));
+	}
+
+	#queue<T>(task: () => Promise<T>): Promise<T> {
+		const run = this.#actions.then(task);
 		this.#actions = run;
 		return run;
 	}
 
-	async #send(kind: ControlKind, door: number): Promise<Outcome> {
+	async #send(kind: ControlKind | "reset", choice: Choice): Promise<Press> {
 		const address = this.#address;
+		const door = doorNumber(choice);
 		const control = kind === "door" ? `door ${door}` : kind;
 		const events: string[] = [];
 		const answers: string[] = [];
@@ -116,8 +129,8 @@ export class Telemetry {
 		const controls = readControls(pickVehicle(await this.#get<RawVehicle>(address, "vehicles/Current")));
 		// Ohne Kennung des Busses oder bei einem Wechsel dazwischen ist das Ziel unklar: nichts senden.
 		// („Current“ taugt nicht als Ersatz, dort führt das Spiel keine Aktionen aus.)
-		if (!id || (await current()) !== id) return "failed";
-		const target = kind === "door" ? controls?.doors[door - 1] : controls?.[kind];
+		if (!id || (await current()) !== id) return { outcome: "failed" };
+		const target = select(controls, kind, choice);
 		events.push(...(target?.events ?? []));
 		const vehicle = encodeURIComponent(id);
 		if (kind === "door" && door === 1 && target?.on !== undefined) this.#wings.pressed(target.on);
@@ -129,10 +142,42 @@ export class Telemetry {
 			answers.push(`${response.status} ${(await response.text()).slice(0, 200)}`);
 			return response.ok;
 		};
+		const refresh = () => setTimeout(() => this.setActive(this.#active), REFRESH_AFTER);
+		/** Lässt Taster in der Reihenfolge los, in der sie gedrückt wurden. */
+		const letGo = async (pressed: string[]) => {
+			await pause();
+			let done = true;
+			for (const event of pressed) done = (await call("sendeventrelease", event).catch(() => false)) && done;
+			return done;
+		};
+		if (target?.hold) {
+			const pressed: string[] = [];
+			let done = true;
+			try {
+				for (const event of events) {
+					pressed.push(event);
+					done = (await call("sendeventpress", event)) && done;
+				}
+			} catch {
+				done = false;
+			}
+			if (!done) {
+				await letGo(pressed);
+				return { outcome: "failed" };
+			}
+			refresh();
+			let released: Promise<unknown> | undefined;
+			const release = () => {
+				clearTimeout(limit);
+				return (released ??= this.#queue(() => letGo(pressed).then(refresh)));
+			};
+			const limit = setTimeout(release, LONGEST_HOLD);
+			return { outcome: "sent", release };
+		}
 		for (const [i, event] of events.entries()) {
 			if (i > 0) await pause();
 			if (!event.endsWith("Button")) {
-				if (!(await call("sendevent", event))) return "failed";
+				if (!(await call("sendevent", event))) return { outcome: "failed" };
 				continue;
 			}
 			// Aktionen auf „…Button“ (MAN) sind Taster: drücken, kurz halten, loslassen.
@@ -141,15 +186,14 @@ export class Telemetry {
 				pressed = await call("sendeventpress", event);
 			} finally {
 				// Auch nach einem Fehler loslassen, damit der Taster im Spiel nicht hängen bleibt.
-				await pause();
-				pressed = (await call("sendeventrelease", event)) && pressed;
+				pressed = (await letGo([event])) && pressed;
 			}
-			if (!pressed) return "failed";
+			if (!pressed) return { outcome: "failed" };
 		}
-		setTimeout(() => this.setActive(this.#active), REFRESH_AFTER);
-		if (!events.length) return "failed";
+		refresh();
+		if (!events.length) return { outcome: "failed" };
 		// Gesendet wird trotzdem. Meldet der Bus die Bedingung falsch, geht die Tür dennoch auf.
-		return target?.blocked ? "blocked" : "sent";
+		return { outcome: target?.blocked ? "blocked" : "sent" };
 	}
 
 	async #poll(): Promise<void> {

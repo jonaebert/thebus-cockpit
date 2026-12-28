@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pickVehicle } from "../src/bus.ts";
-import { readControls, WingMemory, type Wing } from "../src/controls.ts";
+import { readControls, select, WingMemory, type Wing } from "../src/controls.ts";
 
 const button = (Name: string, State: string, ...Actions: string[]) => ({ Name, State, Actions });
 const door = (Name: string, Open = "false") => ({ Name, Open });
@@ -190,4 +190,43 @@ test("Flügel: schnelles Schließen und Öffnen zeigt den neuen Stand", () => {
 	assert.deepEqual(front(pressed, "left", 0.5), ["left"]);
 	pressed.pressed(true);
 	assert.deepEqual(front(pressed, "left", 0.5), ["right"]);
+});
+
+test("Kneeling, Rampe und Licht wie im eCitaro", () => {
+	const controls = read({
+		Buttons: [
+			button("Kneeling", "Primary", "KneelDown", "KneelUp", "None"),
+			button("AutomaticKneeling", "false", "Pedestrians"),
+			button("WheelchairRamp", "Primary", "ElectricRampIn", "ElectricRampOut", "None"),
+			button("InteriorLightControl 1", "false", "TogglePassengersLight"),
+			button("InteriorLightControl 2", "Primary", "InteriorLightDim", "InteriorLightBright", "None"),
+			button("DriverLight", "false", "ToggleDriversLight"),
+		],
+		AllLamps: { "Interior Lights": 0, "Interior Lights Door1": 1, "InteriorLightDimmState LED": 0.3, "Driver Light": 1 },
+	});
+	assert.deepEqual(select(controls, "kneel"), { events: ["KneelDown"], hold: true });
+	assert.deepEqual(select(controls, "kneel", { kneel: "auto" }), { events: ["Pedestrians"], hold: true, on: false });
+	assert.deepEqual(select(controls, "ramp", { ramp: "in" })!.events, ["ElectricRampIn"]);
+	assert.deepEqual(select(controls, "light"), { events: ["TogglePassengersLight"], hold: true, on: false });
+	assert.deepEqual(select(controls, "light", { light: "dim" }), { events: ["InteriorLightDim"], hold: true, on: false });
+	assert.equal(select(controls, "driverlight")!.on, true);
+	assert.equal(controls.reset, undefined);
+});
+
+test("MAN schaltet das Licht in Stufen und in beiden Decks", () => {
+	const controls = read({
+		Buttons: [
+			button("InteriorLightLowerDeck", "Off", "LDPassengersLightUp", "LDPassengersLightDown", "TogglePassengersLight"),
+			button("InteriorLightUpperDeck", "Off", "UDPassengersLightUp", "UDPassengersLightDown"),
+		],
+		AllLamps: { LightInteriorLowerDeck: 0, LightInteriorUpperDeck: 1 },
+	});
+	assert.deepEqual(select(controls, "light", { light: "bright" }), {
+		events: ["LDPassengersLightUp", "UDPassengersLightUp"], hold: true, on: true, title: "Heller",
+	});
+	assert.equal(select(controls, "kneel"), undefined);
+});
+
+test("Haltewunsch zurücksetzen, wo der Bus es anbietet", () => {
+	assert.deepEqual(read({ Buttons: [button("Reset Stop Request", "false", "ResetStopRequest")] }).reset, { events: ["ResetStopRequest"], hold: true });
 });

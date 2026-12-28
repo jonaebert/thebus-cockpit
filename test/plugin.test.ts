@@ -228,6 +228,21 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	send("keyDown", "door");
 	await shows("door", blockedDoorTile(1));
 	await pressed(8);
+	// Ein Taster wie beim Kneeling bleibt gedrückt, solange die Taste gedrückt ist.
+	vehicle.Buttons = [{ Name: "Kneeling", State: "Primary", Actions: ["KneelDown", "KneelUp", "None"] }];
+	const kneel = ["sendeventpress", "sendeventrelease"].map((call) => `/vehicles/BP_Bus_C_1/${call}?event=KneelDown`);
+	for (const call of kneel) answers[call] = "Success";
+	send("willAppear", "kneel");
+	send("keyDown", "kneel");
+	await pressed(9);
+	send("keyUp", "kneel");
+	await pressed(10);
+	assert.deepEqual(commands.slice(8), kneel);
+	// Verschwindet die Taste, während sie gedrückt ist, wird trotzdem losgelassen.
+	send("keyDown", "kneel");
+	send("willDisappear", "kneel");
+	await pressed(12);
+	assert.deepEqual(commands.slice(10), kneel);
 	send("willDisappear", "door");
 	send("willDisappear", "parkbrake");
 	send("willDisappear", "warning");
@@ -332,7 +347,7 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 		status = (await (await fetch(`${openedUrl}status`)).json()) as Status;
 	}
 	assert.equal(status.connection.trip.delay, 135);
-	const lastAction = { control: "door 1", events: ["DoorFrontOpenCloseButton"], answers: Array(2).fill('200 "Success"') };
+	const lastAction = { control: "kneel", events: ["KneelDown"], answers: Array(2).fill('200 "Success"') };
 	const { vehicle: _, ...rest } = status.raw;
 	assert.deepEqual(rest, { world: answers["/world"], player: answers["/player"], mission: answers["/mission"], lastAction });
 	assert.equal((await fetch(new URL("/status", openedUrl))).status, 404, "ohne geheimen Pfad kein Zugriff");

@@ -36,7 +36,7 @@ export function field(object: unknown, name: string): unknown {
 
 /** Schalter, die das Plugin auswertet. Die Liste aller Schalter ist sehr lang. */
 const isRelevant = (button: unknown) =>
-	/wheelchair|ramp|request|door|brake|indicator|warning/i.test(`${String(field(button, "name"))} ${String(field(button, "actions"))}`);
+	/wheelchair|ramp|request|door|brake|indicator|warning|kneel|light/i.test(`${String(field(button, "name"))} ${String(field(button, "actions"))}`);
 
 /**
  * Für die Diagnose genügt der Teil, den das Plugin auswertet. Die Groß- und Kleinschreibung

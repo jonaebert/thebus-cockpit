@@ -2,7 +2,7 @@
 // unten eine „Strecke“, die denselben Wert als Position zeigt.
 import type { DelayAt } from "./address.ts";
 import type { Bus } from "./bus.ts";
-import { CONTROLS, type Control, type ControlKind, type Controls, type Wing } from "./controls.ts";
+import { CONTROLS, doorNumber, select, variant, type Choice, type Control, type ControlKind, type Controls, type Wing } from "./controls.ts";
 import type { Navi, NaviView, Point } from "./navi.ts";
 import type { Connection } from "./telemetry.ts";
 import { drawText, fitBlock, fitLine, measure } from "./text.ts";
@@ -24,21 +24,18 @@ export const TILES = {
 	left: "Blinker links",
 	right: "Blinker rechts",
 	warning: "Warnblinker",
+	kneel: "Kneeling",
+	ramp: "Rampe",
+	light: "Innenlicht",
+	driverlight: "Fahrerlicht",
 } as const;
 export type TileKind = keyof typeof TILES;
 
-export interface TileSettings {
+export interface TileSettings extends Choice {
 	/** Bis zu so vielen Sekunden Abweichung gilt der Bus als pünktlich. */
 	tolerance?: number | string;
 	/** „minutes“ blendet die Sekunden aus. */
 	format?: "seconds" | "minutes";
-	/** Welche Tür die Taste „Tür“ bedient, 1 bis 4. */
-	door?: number | string;
-}
-
-export function doorNumber(settings: TileSettings): number {
-	const door = Number(settings.door ?? 1);
-	return [1, 2, 3, 4].includes(door) ? door : 1;
 }
 
 export const COLOR = {
@@ -327,10 +324,38 @@ function doorSymbol(open: boolean, color: string, locked: Wing[] = [], wings?: W
 const arrow = (color: string) =>
 	`<path d="M28 75L68 46V61H112V89H68V104Z" fill="${color}" stroke="${color}" stroke-width="6" stroke-linejoin="round"/>`;
 
+/** Bus von der Seite über der Fahrbahn, mit Pfeil nach unten oder oben. */
+function kneelSymbol(mode: string, color: string): string {
+	const bus =
+		`<rect x="28" y="55" width="62" height="34" rx="7" stroke="${color}" stroke-width="6"/>` +
+		stroke("M38 66H80", color, 6) +
+		`<circle cx="43" cy="93" r="6" fill="${color}"/><circle cx="76" cy="93" r="6" fill="${color}"/>`;
+	if (mode === "auto") return bus + drawText("A", 111 - measure("A", "display", 34) / 2, 88, { face: "display", size: 34, fill: color });
+	return bus + stroke(mode === "down" ? "M112 54V92M102 82L112 93L122 82" : "M112 93V55M102 65L112 54L122 65", color);
+}
+
+/** Tür mit schräger Rampe, der Pfeil zeigt die Richtung. */
+const rampSymbol = (mode: string, color: string) =>
+	stroke("M30 99V47H60V80", color, 6) +
+	stroke("M60 81L116 99H30", color) +
+	stroke(mode === "out" ? "M76 60H108M98 50L109 60L98 70" : "M110 60H78M88 50L77 60L88 70", color);
+
+/** Deckenleuchte. Die Zahl der Strahlen unterscheidet gedimmt und hell. */
+function lightSymbol(mode: string, color: string): string {
+	const rays = mode === "dim" ? "M72 85V93" : mode === "bright" ? "M72 85V101M54 84L45 97M90 84L99 97M40 74H28M104 74H116" : "M72 85V97M52 84L43 93M92 84L101 93";
+	return stroke("M72 45V54", color) + `<path d="M46 75a26 21 0 0 1 52 0z" fill="${color}" stroke="${color}" stroke-width="6" stroke-linejoin="round"/>` + stroke(rays, color);
+}
+
+/** Lenkrad unter einer Lampe. */
+const driverSymbol = (color: string) =>
+	`<circle cx="72" cy="82" r="21" stroke="${color}" stroke-width="6"/>` +
+	stroke("M52 81H92M72 84V102", color, 6) +
+	stroke("M72 45V52M50 49L55 55M94 49L89 55", color, 6);
+
 interface Look {
 	/** Farbe, solange die Funktion an ist. */
 	color: string;
-	symbol(on: boolean, color: string, locked?: Wing[], wings?: Wing[]): string;
+	symbol(on: boolean, color: string, locked?: Wing[], wings?: Wing[], mode?: string): string;
 }
 
 const LOOKS: Record<ControlKind, Look> = {
@@ -347,6 +372,10 @@ const LOOKS: Record<ControlKind, Look> = {
 		color: COLOR.late,
 		symbol: (_, color) => stroke("M72 47L107 101H37Z", color, 9) + stroke("M72 68V82M72 91V91.1", color),
 	},
+	kneel: { color: COLOR.route, symbol: (_, color, __, ___, mode = "down") => kneelSymbol(mode, color) },
+	ramp: { color: COLOR.early, symbol: (_, color, __, ___, mode = "out") => rampSymbol(mode, color) },
+	light: { color: COLOR.route, symbol: (_, color, __, ___, mode = "toggle") => lightSymbol(mode, color) },
+	driverlight: { color: COLOR.route, symbol: (_, color) => driverSymbol(color) },
 };
 
 /** Eine offene Tür geht vor. Ob die Freigabe an ist, zeigen weiter Haken und Strich. */
@@ -362,10 +391,27 @@ function clearanceWithOpenDoor(open: number[], control: Control): string {
 }
 
 /** Ein gestrichelter Strich unten heißt: Diese Taste kann hier nur anzeigen. */
+const VARIANT_TITLES: Record<string, string> = {
+	"kneel down": "Absenken",
+	"kneel up": "Anheben",
+	"kneel auto": "Autom. Kneeling",
+	"ramp out": "Rampe aus",
+	"ramp in": "Rampe ein",
+	"light dim": "Gedimmt",
+	"light bright": "Hell",
+};
+
+const modeOf = (kind: ControlKind, settings: TileSettings) =>
+	kind === "kneel" || kind === "ramp" || kind === "light" ? variant(kind, settings) : undefined;
+
+function controlTitle(kind: ControlKind, settings: TileSettings, control?: Control): string {
+	if (kind === "door") return `${TILES.door} ${doorNumber(settings)}`;
+	return control?.title ?? VARIANT_TITLES[`${kind} ${modeOf(kind, settings)}`] ?? TILES[kind];
+}
+
 function controlTile(kind: ControlKind, controls: Controls, settings: TileSettings, ownTiles: number[]): string {
-	const door = doorNumber(settings);
-	const title = kind === "door" ? `${TILES.door} ${door}` : TILES[kind];
-	const control: Control | undefined = kind === "door" ? controls.doors[door - 1] : controls[kind];
+	const control = select(controls, kind, settings);
+	const title = controlTitle(kind, settings, control);
 	if (!control) return idle(kind, "Nicht in diesem Bus", title);
 	const { color, symbol } = LOOKS[kind];
 	const on = control.on === true;
@@ -380,7 +426,7 @@ function controlTile(kind: ControlKind, controls: Controls, settings: TileSettin
 	const word = kind === "door" && control.on !== undefined ? (on ? "offen" : "zu") : "";
 	return frame(
 		(word ? header(title, word, fill) : label(title, on ? color : COLOR.label)) +
-			symbol(lit, fill, control.locked, control.wings) +
+			symbol(lit, fill, control.locked, control.wings, modeOf(kind, settings)) +
 			line(START, END, on ? color : COLOR.track, control.events.length ? "" : "0.1 13.61"),
 	);
 }
@@ -402,7 +448,7 @@ export function renderTile(
 	if (!connection.online) return idle(kind, "Spiel nicht verbunden");
 	if (kind === "clock") return connection.clock === undefined ? idle(kind, "Keine Daten") : clockTile(connection.clock);
 	if ((CONTROLS as readonly string[]).includes(kind)) {
-		const title = kind === "door" ? `${TILES.door} ${doorNumber(settings)}` : TILES[kind];
+		const title = controlTitle(kind as ControlKind, settings);
 		if (!connection.controls) return idle(kind, "Kein Bus", title);
 		return controlTile(kind as ControlKind, connection.controls, settings, ownTiles);
 	}

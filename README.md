@@ -1,6 +1,6 @@
 # Cockpit für The Bus
 
-Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein Stream Deck. Das Plugin ist noch eine **Beta** (Version 0.x). Die Tasten zeigen live Fahrplan, Navi, Tempo und Haltewunsch und bedienen Türen, Bremsen und Blinker.
+Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein Stream Deck. Das Plugin ist noch eine **Beta** (Version 0.x). Die Tasten zeigen live Fahrplan, Navi, Tempo und Haltewunsch und bedienen Türen, Bremsen, Blinker, Kneeling, Rampe und Licht.
 
 > [!NOTE]
 > **Mit KI erstellt:** Code, Gestaltung und Texte dieses Plugins hat Claude (Anthropic) nach Vorgaben von Jona Ebert geschrieben. Jona testet die Versionen im Spiel. Das Plugin ist inoffiziell und stammt nicht von TML-Studios oder Elgato.
@@ -36,6 +36,13 @@ Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein St
 | **Haltestellenbremse** | schaltet die Bremse um | die Bremse hält |
 | **Blinker links / rechts** | schaltet den Blinker, erneut gedrückt wieder aus | der Blinker an ist (die Taste blinkt, abschaltbar unter „Animationen reduzieren“) |
 | **Warnblinker** | schaltet um | der Warnblinker an ist (die Taste blinkt) |
+| **Kneeling** (Absenken, Anheben oder Automatik) | wirkt, solange du die Taste hältst | der Bus den Zustand meldet, sonst bleibt das Zeichen weiß |
+| **Rampe** (Ausfahren oder Einfahren) | wirkt, solange du die Taste hältst | nie, die Busse melden die Stellung nicht |
+| **Innenlicht** (ein/aus, gedimmt, hell) | schaltet das Licht. MAN und Scania kennen statt gedimmt und hell nur dunkler und heller | das Licht an ist |
+| **Fahrerlicht** | schaltet um | das Licht an ist |
+| **Haltewunsch** | setzt den Wunsch zurück, wenn der Bus das anbietet | jemand aussteigen möchte |
+
+Kneeling, Rampe, Innenlicht, Fahrerlicht und das Zurücksetzen sind aus aufgezeichneten Fahrzeugdaten abgeleitet und **im Spiel noch ungetestet**.
 
 Jeder Bus benennt seine Schalter anders, deshalb richtet sich das Plugin nach dem Bus, den du gerade fährst. **„Nicht in diesem Bus“** heißt, er hat die Funktion nicht. Ein **gestrichelter Strich** unten heißt, die Taste kann in diesem Bus nur anzeigen. Getestet ist die Bedienung vor allem mit Solaris Urbino 18 und MAN Lion's City DD, und noch nicht jede Taste in jedem Bus. Manche Busse verriegeln selbst: Im MAN öffnet Tür 1 nur bei laufendem Motor und mit Türfreigabe oder Haltestellenbremse. Fehlt beides, meldet die Taste beim Drücken „Erst Freigabe oder Haltebremse“.
 
@@ -86,7 +93,7 @@ The Bus meldet das Straßennetz und die Fahrspuren deiner Route, aber keine Abbi
 
 ## Wie es weitergeht
 
-Geplant sind weitere Tasten, etwa für Kneeling, Licht, Scheibenwischer und Motor. Der Stand steht bei den [Meilensteinen](https://github.com/jonaebert/thebus-cockpit/milestones).
+Geplant sind weitere Tasten, etwa für Außenlicht, Scheibenwischer und Motor. Der Stand steht bei den [Meilensteinen](https://github.com/jonaebert/thebus-cockpit/milestones).
 
 ## Stand der Tests
 

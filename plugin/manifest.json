@@ -4,7 +4,7 @@
 	"Name": "Cockpit für The Bus",
 	"Version": "0.0.0.0",
 	"Author": "Jona Ebert",
-	"Description": "The Bus auf deinen Tasten: Fahrplan, Navi, Tempolimit und Haltewunsch ablesen, Türen, Bremsen und Blinker bedienen.",
+	"Description": "The Bus auf deinen Tasten: Fahrplan, Navi, Tempolimit und Haltewunsch ablesen, Türen, Bremsen, Blinker, Kneeling, Rampe und Licht bedienen.",
 	"URL": "https://github.com/jonaebert/thebus-cockpit",
 	"Icon": "images/plugin",
 	"Category": "The Bus",
@@ -78,7 +78,7 @@
 		{
 			"UUID": "de.jonaebert.thebus.request",
 			"Name": "Haltewunsch",
-			"Tooltip": "Leuchtet rot, sobald ein Fahrgast aussteigen möchte.",
+			"Tooltip": "Leuchtet rot, sobald ein Fahrgast aussteigen möchte. Drücken setzt den Wunsch zurück, wenn der Bus das kann.",
 			"Icon": "images/request",
 			"Controllers": ["Keypad"],
 			"States": [{ "Image": "images/request-key", "ShowTitle": false }]
@@ -138,6 +138,38 @@
 			"Icon": "images/warning",
 			"Controllers": ["Keypad"],
 			"States": [{ "Image": "images/warning-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.kneel",
+			"Name": "Kneeling",
+			"Tooltip": "Senkt den Bus ab oder hebt ihn an, oder schaltet das automatische Kneeling.",
+			"Icon": "images/kneel",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/kneel-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.ramp",
+			"Name": "Rampe",
+			"Tooltip": "Fährt die elektrische Rampe aus oder ein.",
+			"Icon": "images/ramp",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/ramp-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.light",
+			"Name": "Innenlicht",
+			"Tooltip": "Schaltet das Licht im Fahrgastraum.",
+			"Icon": "images/light",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/light-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.driverlight",
+			"Name": "Fahrerlicht",
+			"Tooltip": "Schaltet das Licht am Fahrerplatz.",
+			"Icon": "images/driverlight",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/driverlight-key", "ShowTitle": false }]
 		}
 	]
 }

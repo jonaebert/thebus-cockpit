@@ -2,10 +2,40 @@
 // Jeder Bus benennt seine Schalter anders. Deshalb zählt nur, was der gefahrene Bus selbst meldet.
 import { entries, field, isOn, number, type RawVehicle } from "./bus.ts";
 
-export const CONTROLS = ["door", "clearance", "parkbrake", "stopbrake", "left", "right", "warning"] as const;
+export const CONTROLS = ["door", "clearance", "parkbrake", "stopbrake", "left", "right", "warning", "kneel", "ramp", "light", "driverlight"] as const;
 export type ControlKind = (typeof CONTROLS)[number];
 
+/** Tasten mit wählbarer Funktion. Die erste gilt, solange nichts gewählt ist. */
+export const VARIANTS = {
+	kneel: ["down", "up", "auto"],
+	ramp: ["out", "in"],
+	light: ["toggle", "dim", "bright"],
+} as const;
+type Variants = { -readonly [K in keyof typeof VARIANTS]?: Partial<Record<(typeof VARIANTS)[K][number], Control>> };
+
+/** Was an einer Taste gewählt ist: die Tür oder die Funktion. */
+export interface Choice {
+	door?: number | string;
+	kneel?: string;
+	ramp?: string;
+	light?: string;
+}
+
+export function doorNumber(choice: Choice): number {
+	const door = Number(choice.door ?? 1);
+	return [1, 2, 3, 4].includes(door) ? door : 1;
+}
+
+export function variant<K extends keyof typeof VARIANTS>(kind: K, choice: Choice): (typeof VARIANTS)[K][number] {
+	const known: readonly string[] = VARIANTS[kind];
+	return (known.includes(choice[kind] ?? "") ? choice[kind] : known[0]) as (typeof VARIANTS)[K][number];
+}
+
 export interface Control {
+	/** Wie ein Taster im Bus: gedrückt, solange die Taste gedrückt ist. */
+	hold?: boolean;
+	/** Beschriftung, wenn die Funktion in diesem Bus anders wirkt als üblich. */
+	title?: string;
 	/** Fehlt, wenn der Bus den Zustand nicht meldet. */
 	on?: boolean;
 	/** Dunkelphase beim Blinken: Das Zeichen ist aus, die Funktion bleibt an. */
@@ -28,7 +58,9 @@ export type Wing = "left" | "right";
 const WINGS: readonly Wing[] = ["left", "right"];
 
 /** `undefined` heißt: Dieser Bus hat die Funktion nicht. */
-export interface Controls extends Partial<Record<Exclude<ControlKind, "door">, Control>> {
+export interface Controls extends Partial<Record<Exclude<ControlKind, "door" | keyof typeof VARIANTS>, Control>>, Variants {
+	/** Haltewunsch zurücksetzen, ausgelöst von der Taste „Haltewunsch“. */
+	reset?: Control;
 	/** Tür 1 bis 4. */
 	doors: (Control | undefined)[];
 }
@@ -76,6 +108,82 @@ function lamp(raw: RawVehicle, word: string): boolean | undefined {
 	return found.length ? found.some(([, value]) => (number(value) ?? Number(isOn(value))) > 0.5) : undefined;
 }
 
+/** Die Funktion, die eine Taste bedient und anzeigt. */
+export function select(controls: Controls | undefined, kind: ControlKind | "reset", choice: Choice = {}): Control | undefined {
+	if (!controls) return undefined;
+	if (kind === "door") return controls.doors[doorNumber(choice) - 1];
+	if (kind === "kneel") return controls.kneel?.[variant(kind, choice)];
+	if (kind === "ramp") return controls.ramp?.[variant(kind, choice)];
+	if (kind === "light") return controls.light?.[variant(kind, choice)];
+	return controls[kind];
+}
+
+/**
+ * Leuchtet eine der Lampen? `names` passt auf den ganzen Namen ohne Leer- und Sonderzeichen.
+ * Bei Leuchten zählt jedes Licht, bei Anzeigen an Tastern erst mehr als die Beleuchtung.
+ */
+function lit(raw: RawVehicle, names: RegExp, above = 0): boolean | undefined {
+	const found = entries(raw.AllLamps).filter(([name]) => names.test(name.toLowerCase().replace(/[^a-z]/g, "")));
+	return found.length ? found.some(([, value]) => (number(value) ?? Number(isOn(value))) > above) : undefined;
+}
+
+/** Kneeling, Rampe und Licht. Die Aktionsnamen stammen aus Aufzeichnungen von fünf Bussen. */
+function readComfort(raw: RawVehicle, buttons: Button[], actions: Set<string>, controls: Controls): void {
+	const held = (events: string[], on?: boolean, title?: string): Control => ({
+		events,
+		hold: true,
+		...(on !== undefined && { on }),
+		...(title && { title }),
+	});
+	const known = (names: string[]) => names.filter((name) => actions.has(name));
+	const group = <T extends object>(parts: T) => (Object.values(parts).some(Boolean) ? parts : undefined);
+	const single = (name: string, on?: boolean) => (actions.has(name) ? held([name], on) : undefined);
+
+	// Der Kneeling-Schalter federt zurück und sagt nichts über die Höhe des Busses.
+	const auto = buttons.find(({ name }) => /auto(matic)? ?kneeling/i.test(name));
+	// Im eCitaro heißt die Aktion dazu „Pedestrians“, deshalb zählt der Name des Schalters.
+	const autoEvent = auto?.actions.find((name) => name !== "None");
+	const kneel = group({
+		down: single("KneelDown", lit(raw, /^ledkneeling$/, 0.5)),
+		up: single("KneelUp"),
+		auto: autoEvent ? held([autoEvent], switched(auto)) : undefined,
+	});
+	if (kneel) controls.kneel = kneel;
+
+	const ramp = group({ out: single("ElectricRampOut"), in: single("ElectricRampIn") });
+	if (ramp) controls.ramp = ramp;
+
+	const lamps = lit(raw, /^(interiorlights(dimmed|bright)?|passengerlights(left|right)?|lightinterior(lower|upper)deck|interior(front|rear))$/);
+	/** Manche Busse schalten eine Stufe direkt, MAN und Scania nur heller oder dunkler. */
+	const level = (direct: string[], steps: string[], word: string, on: boolean | undefined) => {
+		const found = known(direct).slice(0, 1);
+		if (found.length) return held(found, on);
+		const stepped = known(steps);
+		return stepped.length ? held(stepped, lamps, word) : undefined;
+	};
+	const light = group({
+		toggle: single("TogglePassengersLight", lamps),
+		dim: level(
+			["InteriorLightDim", "INTLightDim", "InteriorLightDimmed"],
+			["LDPassengersLightDown", "UDPassengersLightDown", "LightingFrontInteriorDown", "LightingBackInteriorDown"],
+			"Dunkler",
+			lit(raw, /^interiorlightdimmstateled$/, 0.5) ?? lit(raw, /^interiorlightsdimmed$/),
+		),
+		bright: level(
+			["InteriorLightBright", "INTLightFull"],
+			["LDPassengersLightUp", "UDPassengersLightUp", "LightingFrontInteriorUp", "LightingBackInteriorUp"],
+			"Heller",
+			lit(raw, /^interiorlightbrightstateled$/, 0.5) ?? lit(raw, /^interiorlightsbright$/),
+		),
+	});
+	if (light) controls.light = light;
+
+	const driver = single("ToggleDriversLight", lit(raw, /^(lightdriver|driverlight)$/));
+	if (driver) controls.driverlight = driver;
+	const reset = single("ResetStopRequest");
+	if (reset) controls.reset = reset;
+}
+
 export function readControls(raw: RawVehicle | undefined): Controls | undefined {
 	if (!raw) return undefined;
 	const buttons = buttonsOf(raw);
@@ -117,7 +225,7 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 		front.wings = front.bothOpen ? [...WINGS] : WINGS.filter((wing) => !locked.includes(wing));
 	}
 
-	const add = (kind: Exclude<ControlKind, "door">, on: boolean | undefined, events: string[]) => {
+	const add = (kind: "parkbrake" | "warning" | "clearance" | "stopbrake", on: boolean | undefined, events: string[]) => {
 		if (events.length || on !== undefined) controls[kind] = { ...(on !== undefined && { on }), events };
 	};
 
@@ -137,6 +245,8 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 	// er an seinem Türtaster. Bei anderen Bussen ist keine solche Bedingung bekannt.
 	const released = controls.clearance?.on !== false || controls.stopbrake?.on !== false;
 	if (front && front.on === false && !released && front.events.includes("DoorFrontOpenCloseButton")) front.blocked = true;
+
+	readComfort(raw, buttons, actions, controls);
 
 	const indicator = number(raw.IndicatorState);
 	const listed = ["IndicatorUp", "IndicatorDown", "SetIndicatorUp", "SetIndicatorDown", "SetIndicatorOff"].some((name) => actions.has(name));

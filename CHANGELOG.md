@@ -2,6 +2,13 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.10.0
+
+- Neue Tasten: Kneeling (absenken, anheben, Automatik), Rampe, Innenlicht (ein/aus, gedimmt, hell) und Fahrerlicht.
+- Die Taste „Haltewunsch“ setzt den Wunsch beim Drücken zurück, wenn der Bus das anbietet.
+- Die Diagnose enthält auch die Schalter für Kneeling und Licht.
+- Die neuen Funktionen sind im Spiel noch ungetestet.
+
 ## 0.9.1
 
 - Bei den Blinker-Tasten weist OpenDeck auf „Animationen reduzieren“ hin.
