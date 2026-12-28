@@ -21,7 +21,7 @@ Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein St
 | **Ziel** | Endstation und Zahl der verbleibenden Halte | Fortschritt der ganzen Fahrt |
 | **Navi** | Karte in Fahrtrichtung mit Route, nächster Abbiegung oder nächstem Halt und der Entfernung dorthin | entfällt |
 | **Tempo** | Geschwindigkeit in km/h und das aktuelle Tempolimit als Schild. Ab 3 km/h zu viel wird die Anzeige rot. | Tempo im Verhältnis zum Limit |
-| **Haltewunsch** | Leuchtet rot, sobald jemand aussteigen möchte, mit eigener Anzeige für den Rollstuhlwunsch, wenn der Bus ihn meldet | leuchtet mit |
+| **Haltewunsch** | Leuchtet rot, sobald jemand aussteigen möchte, und blau mit Rollstuhlzeichen, wenn der Bus einen Rollstuhlwunsch meldet | leuchtet mit |
 
 Bei **Verspätung** kannst du einstellen, ab welcher Abweichung der Bus nicht mehr als pünktlich gilt und ob Sekunden angezeigt werden.
 

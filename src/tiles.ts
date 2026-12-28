@@ -38,6 +38,7 @@ export const COLOR = {
 	early: "#62B6FF",
 	onTime: "#4FDD9B",
 	alarm: "#D92B22",
+	wheelchair: "#1668D9",
 };
 
 const LEFT = 14;
@@ -255,14 +256,20 @@ function speedTile({ speed, limit }: Bus): string {
 	);
 }
 
+/** Person im Rollstuhl, von der Seite. */
+const WHEELCHAIR =
+	`<circle cx="67" cy="46" r="6.5" fill="${COLOR.value}"/>` +
+	`<path d="M67 59V80H84L91 98H98M69 67H82M59 70A18 18 0 1 0 77 95" stroke="${COLOR.value}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`;
+
 function requestTile({ stopRequest }: Bus): string {
 	if (stopRequest === undefined) return idle("request", "Dieser Bus meldet nichts");
 	if (stopRequest === "none") return frame(label(TILES.request, COLOR.muted) + bigValue("Keiner", COLOR.muted) + line(START, END, COLOR.track));
 	// Die ganze Taste leuchtet, damit der Wunsch auch im Augenwinkel auffällt.
+	const wheelchair = stopRequest === "wheelchair";
 	return frame(
-		`<rect width="144" height="144" fill="${COLOR.alarm}"/>` +
-			label(TILES.request, COLOR.value) +
-			bigValue(stopRequest === "wheelchair" ? "Rollstuhl" : "STOP") +
+		`<rect width="144" height="144" fill="${wheelchair ? COLOR.wheelchair : COLOR.alarm}"/>` +
+			label(wheelchair ? "Rollstuhl" : TILES.request, COLOR.value) +
+			(wheelchair ? WHEELCHAIR : bigValue("STOP")) +
 			line(START, END, COLOR.value),
 	);
 }

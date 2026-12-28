@@ -2,6 +2,10 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.2.4
+
+- Rollstuhlwunsch leuchtet blau mit Rollstuhlzeichen statt rot
+
 ## 0.2.3
 
 - Rollstuhlwunsch im Ebusco wird erkannt
