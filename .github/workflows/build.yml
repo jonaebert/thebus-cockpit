@@ -2,7 +2,7 @@ name: Bauen und testen
 on:
   push:
     branches: [main]
-    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
   pull_request:
 
 permissions:
@@ -38,7 +38,7 @@ jobs:
       - run: npm test
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref_type == 'tag'
     needs: [build, windows]
     runs-on: ubuntu-latest
     permissions:
@@ -54,14 +54,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          file="dist/thebus-cockpit-${TAG#v}.streamDeckPlugin"
+          file="dist/thebus-cockpit-${TAG}.streamDeckPlugin"
           test -f "$file"
           others=$(gh release list --json tagName --jq "map(select(.tagName != \"$TAG\")) | length")
           if [ "$others" = 0 ]; then
             # Das erste Release beschreibt alles, was bis dahin entstanden ist.
             awk '/^## /{p=1} p' CHANGELOG.md > notes.md
           else
-            awk -v v="${TAG#v}" '/^## /{p=($2==v);next} p' CHANGELOG.md > notes.md
+            awk -v v="$TAG" '/^## /{p=($2==v);next} p' CHANGELOG.md > notes.md
           fi
           # Wurde das Release schon auf der Webseite angelegt, fehlen noch die Datei und eine leere Beschreibung.
           if gh release view "$TAG" > /dev/null 2>&1; then
