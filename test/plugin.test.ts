@@ -181,6 +181,15 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	// Ein eingeschalteter Warnblinker wechselt zwischen hell und dunkel.
 	vehicle.WarningLights = "true";
 	for (const on of [true, false, true]) await shows("warning", renderTile("warning", { ...driving, controls: { doors: [], warning: { on, events: [] } } }));
+	// Und zwar gleichmäßig: Keine Phase fällt aus oder ist doppelt so lang.
+	const changes: number[] = [];
+	for (let last = images.get("warning"); changes.length < 9; await new Promise((r) => setTimeout(r, 10))) {
+		if (images.get("warning") === last) continue;
+		last = images.get("warning");
+		changes.push(Date.now());
+	}
+	const phases = changes.slice(1).map((time, i) => time - changes[i]!);
+	assert.ok(phases.every((time) => time > 200 && time < 600), `ungleichmäßiger Takt: ${phases.join(", ")} ms`);
 	vehicle.WarningLights = "false";
 	await shows("warning", renderTile("warning", { ...driving, controls: { doors: [], warning: { on: false, events: [] } } }));
 	// „Action Failed“ kommt auch bei Aktionen, die gewirkt haben, und löst deshalb keinen Hinweis aus.

@@ -2,7 +2,7 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
-## 0.8.0
+## 0.8.1
 
 - Blinker und Warnblinker blinken auf der Taste.
 - Nach schnellem Schließen und Öffnen zeigt Tür 1 die Türflügel richtig.

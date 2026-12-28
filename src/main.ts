@@ -41,6 +41,8 @@ const NOTICE_TIME = 3000;
 const BLINK_TIME = 360;
 const BLINKERS: readonly TileKind[] = ["left", "right", "warning"];
 let blinkTimer: NodeJS.Timeout | undefined;
+/** Gerade Dunkelphase. Nur der Blinktakt schaltet um, alle Blinker gemeinsam. */
+let dark = false;
 const keys = new Map<string, Key>();
 let globalSettings: GlobalSettings = {};
 const socket = new WebSocket(`ws://127.0.0.1:${argument("-port")}`);
@@ -91,9 +93,9 @@ const blinking = (kind: TileKind, connection: Connection) => {
 function blink(kind: TileKind, connection: Connection): Connection {
 	const controls = blinking(kind, connection);
 	if (!controls) return connection;
+	// Die Uhr abzulesen taugt hier nicht: Feuert der Takt knapp daneben, fiele eine Phase aus.
 	blinkTimer ??= setInterval(redrawBlinkers, BLINK_TIME);
-	// Nach der Uhr, damit alle Blinker im selben Takt laufen.
-	if (Math.floor(Date.now() / BLINK_TIME) % 2 === 0) return connection;
+	if (!dark) return connection;
 	return { ...connection, controls: { ...controls, [kind]: { ...controls[kind as Blinker]!, on: false } } } as Connection;
 }
 
@@ -102,7 +104,8 @@ function redrawBlinkers(): void {
 	if (!lit.some(([, key]) => blinking(key.kind, telemetry.current))) {
 		clearInterval(blinkTimer);
 		blinkTimer = undefined;
-	}
+		dark = false;
+	} else dark = !dark;
 	lit.forEach(([context, key]) => draw(context, key));
 }
 
