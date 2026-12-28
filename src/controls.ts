@@ -10,7 +10,11 @@ export interface Control {
 	on?: boolean;
 	/** Aktionen für einen Tastendruck, nacheinander. Leer: Die Taste kann nur anzeigen. */
 	events: string[];
+	/** Gesperrte Flügel der vorderen Tür. Fehlt, wenn keiner gesperrt ist oder der Bus es nicht meldet. */
+	locked?: Wing[];
 }
+
+export type Wing = "left" | "right";
 
 /** `undefined` heißt: Dieser Bus hat die Funktion nicht. */
 export interface Controls extends Partial<Record<Exclude<ControlKind, "door">, Control>> {
@@ -42,10 +46,10 @@ const buttonsOf = (raw: RawVehicle): Button[] =>
 		};
 	});
 
-/** Schalter melden „true“ oder „Secondary“ für an und „false“ oder „Primary“ für aus. */
+/** Schalter melden „true“, „On“ oder „Secondary“ für an und „false“, „Off“ oder „Primary“ für aus. */
 function switched(button: Button | undefined): boolean | undefined {
-	if (button?.state === "true" || button?.state === "secondary") return true;
-	if (button?.state === "false" || button?.state === "primary") return false;
+	if (["true", "on", "secondary"].includes(button?.state ?? "")) return true;
+	if (["false", "off", "primary"].includes(button?.state ?? "")) return false;
 	return undefined;
 }
 
@@ -76,6 +80,12 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 		if (doors.length ? !door : !found.length) return undefined;
 		return { ...(door?.open !== undefined && { on: door.open }), events: found };
 	});
+
+	// Nur eigene Schalter je Flügel sind eindeutig. Busse mit einem Schalter für drei Stellungen
+	// melden Werte, aus denen die Seite nicht sicher hervorgeht.
+	const locked = (["left", "right"] as const).filter((wing) => switched(buttonWith(wing === "left" ? "LockLeftDoor" : "LockRightDoor")));
+	const front = controls.doors[0];
+	if (front && locked.length) front.locked = locked;
 
 	const add = (kind: Exclude<ControlKind, "door">, on: boolean | undefined, events: string[]) => {
 		if (events.length || on !== undefined) controls[kind] = { ...(on !== undefined && { on }), events };

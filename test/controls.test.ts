@@ -23,6 +23,22 @@ test("Türen: Namen und Reihenfolge je Bus, offen als Text", () => {
 	]);
 });
 
+test("Gesperrte Flügel der vorderen Tür, wie im Solaris", () => {
+	const front = (left: string, right: string) =>
+		read({
+			Doors: [door("Door Front", "true")],
+			Buttons: [
+				button("Door 1", "On", "DoorFrontOpenClose"),
+				button("Door Lock Left", left, "LockLeftDoor"),
+				button("Door Lock Right", right, "LockRightDoor"),
+			],
+		}).doors[0]!.locked;
+	assert.deepEqual(front("Secondary", "Primary"), ["left"]);
+	assert.deepEqual(front("Primary", "Secondary"), ["right"]);
+	assert.deepEqual(front("Secondary", "Secondary"), ["left", "right"]);
+	assert.equal(front("Primary", "Primary"), undefined);
+});
+
 test("Türen: ohne Schalter nur Anzeige, ohne Tür nichts", () => {
 	// Wie im MAN: nur die vordere Tür hat eine Aktion.
 	const man = read({

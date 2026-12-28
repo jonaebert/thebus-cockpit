@@ -2,7 +2,7 @@
 // unten eine „Strecke“, die denselben Wert als Position zeigt.
 import type { DelayAt } from "./address.ts";
 import type { Bus } from "./bus.ts";
-import { CONTROLS, type Control, type ControlKind, type Controls } from "./controls.ts";
+import { CONTROLS, type Control, type ControlKind, type Controls, type Wing } from "./controls.ts";
 import type { Navi, NaviView, Point } from "./navi.ts";
 import type { Connection } from "./telemetry.ts";
 import { drawText, fitBlock, fitLine, measure } from "./text.ts";
@@ -298,10 +298,19 @@ const brake = (color: string, letter: string) =>
 	stroke("M38 55Q24 75 38 95M106 55Q120 75 106 95", color, 6) +
 	drawText(letter, 72 - measure(letter, "display", 30) / 2, 86, { face: "display", size: 30, fill: color });
 
-/** Zwei Türflügel im Rahmen. Offen stehen sie an den Seiten. */
-function doorSymbol(open: boolean, color: string): string {
-	const leaf = (x: number, width: number) => `<rect x="${x}" y="49" width="${width}" height="50" rx="3" fill="${color}"/>`;
-	return stroke("M40 101V47H104V101", color, 6) + (open ? leaf(46, 9) + leaf(89, 9) : leaf(47, 23) + leaf(74, 23));
+/** Vorhängeschloss auf einem gesperrten Flügel, mittig um x. */
+const padlock = (x: number) =>
+	stroke(`M${x - 4} 73V69a4 4 0 0 1 8 0V73`, COLOR.background, 3) +
+	`<rect x="${x - 7}" y="72" width="14" height="11" rx="2" fill="${COLOR.background}"/>`;
+
+/** Zwei Türflügel im Rahmen. Offen stehen sie an den Seiten, gesperrte bleiben zu und sind rot. */
+function doorSymbol(open: boolean, color: string, locked: Wing[] = []): string {
+	const leaf = (x: number, width: number, fill: string) => `<rect x="${x}" y="49" width="${width}" height="50" rx="3" fill="${fill}"/>`;
+	const wing = (side: Wing, closedAt: number, openAt: number) => {
+		if (locked.includes(side)) return leaf(closedAt, 23, COLOR.late) + padlock(closedAt + 11.5);
+		return open ? leaf(openAt, 9, color) : leaf(closedAt, 23, color);
+	};
+	return stroke("M40 101V47H104V101", color, 6) + wing("left", 47, 46) + wing("right", 74, 89);
 }
 
 const arrow = (color: string) =>
@@ -310,7 +319,7 @@ const arrow = (color: string) =>
 interface Look {
 	/** Farbe, solange die Funktion an ist. */
 	color: string;
-	symbol(on: boolean, color: string): string;
+	symbol(on: boolean, color: string, locked?: Wing[]): string;
 }
 
 const LOOKS: Record<ControlKind, Look> = {
@@ -358,7 +367,7 @@ function controlTile(kind: ControlKind, controls: Controls, settings: TileSettin
 	const word = kind === "door" && control.on !== undefined ? (on ? "offen" : "zu") : "";
 	return frame(
 		(word ? header(title, word, fill) : label(title, on ? color : COLOR.label)) +
-			symbol(on, fill) +
+			symbol(on, fill, control.locked) +
 			line(START, END, on ? color : COLOR.track, control.events.length ? "" : "0.1 13.61"),
 	);
 }

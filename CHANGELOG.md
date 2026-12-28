@@ -2,6 +2,10 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.5.0
+
+- Tür 1 zeigt gesperrte Türflügel rot mit Schloss. Ein gesperrter Flügel bleibt in der Anzeige zu. Bisher geht das in Bussen mit je einem Schalter pro Flügel, etwa im Solaris.
+
 ## 0.4.0
 
 - Die Taste Türfreigabe zeigt zusätzlich, wenn noch eine Tür offen ist, und welche.
