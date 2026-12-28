@@ -110,16 +110,11 @@ export class Telemetry {
 		this.lastAction = { control: kind === "door" ? `door ${door}` : kind, events, answers };
 		for (const [i, event] of events.entries()) {
 			if (i > 0) await new Promise((resolve) => setTimeout(resolve, BETWEEN_EVENTS));
-			// Aktionen auf „…Button“ (MAN) sind Taster: drücken, kurz halten, loslassen.
-			const calls = event.endsWith("Button") ? ["sendeventpress", "sendeventrelease"] : ["sendevent"];
-			for (const [step, call] of calls.entries()) {
-				if (step > 0) await new Promise((resolve) => setTimeout(resolve, BETWEEN_EVENTS));
-				const url = `http://${address}/vehicles/${vehicle}/${call}?event=${encodeURIComponent(event)}`;
-				const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) });
-				// Der Text taugt nicht als Fehlerzeichen: „Action Failed“ kommt auch, wenn die Aktion gewirkt hat.
-				answers.push(`${response.status} ${(await response.text()).slice(0, 200)}`);
-				if (!response.ok) return false;
-			}
+			const url = `http://${address}/vehicles/${vehicle}/sendevent?event=${encodeURIComponent(event)}`;
+			const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) });
+			// Der Text taugt nicht als Fehlerzeichen: „Action Failed“ kommt auch, wenn die Aktion gewirkt hat.
+			answers.push(`${response.status} ${(await response.text()).slice(0, 200)}`);
+			if (!response.ok) return false;
 		}
 		setTimeout(() => this.setActive(this.#active), REFRESH_AFTER);
 		return events.length > 0;

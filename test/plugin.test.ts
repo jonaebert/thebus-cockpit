@@ -174,16 +174,15 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	send("keyDown", "parkbrake");
 	await shows("parkbrake", renderTile("parkbrake", brake(true)));
 	assert.deepEqual(alerts, ["warning"]);
-	// Der Türtaster im MAN wird gedrückt und wieder losgelassen.
+	// Der MAN nennt nur seinen Türtaster. Gesendet wird der allgemeine Befehl, der auch ohne Türfreigabe wirkt.
 	vehicle.Buttons = [{ Name: "Door 1", State: "Off", Actions: ["DoorFrontOpenCloseButton"] }];
-	const calls = ["sendeventpress", "sendeventrelease"].map((call) => `/vehicles/BP_Bus_C_1/${call}?event=DoorFrontOpenCloseButton`);
-	for (const call of calls) answers[call] = "Success";
+	const open = "/vehicles/BP_Bus_C_1/sendevent?event=DoorFrontOpenClose";
+	answers[open] = "Action Failed";
 	send("willAppear", "door");
 	send("keyDown", "door");
-	for (const end = Date.now() + 8000; !asked.has(calls[1]!); await new Promise((r) => setTimeout(r, 20))) {
-		assert.ok(Date.now() < end, "Der Taster wird nicht losgelassen");
+	for (const end = Date.now() + 8000; !asked.has(open); await new Promise((r) => setTimeout(r, 20))) {
+		assert.ok(Date.now() < end, "Der Türbefehl wird nicht gesendet");
 	}
-	assert.ok(asked.has(calls[0]!));
 	send("willDisappear", "door");
 	send("willDisappear", "parkbrake");
 	send("willDisappear", "warning");
@@ -288,7 +287,7 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 		status = (await (await fetch(`${openedUrl}status`)).json()) as Status;
 	}
 	assert.equal(status.connection.trip.delay, 135);
-	const lastAction = { control: "door 1", events: ["DoorFrontOpenCloseButton"], answers: Array(2).fill('200 "Success"') };
+	const lastAction = { control: "door 1", events: ["DoorFrontOpenClose"], answers: ['200 "Action Failed"'] };
 	const { vehicle: _, ...rest } = status.raw;
 	assert.deepEqual(rest, { world: answers["/world"], player: answers["/player"], mission: answers["/mission"], lastAction });
 	assert.equal((await fetch(new URL("/status", openedUrl))).status, 404, "ohne geheimen Pfad kein Zugriff");

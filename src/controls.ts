@@ -85,7 +85,8 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 	}));
 	controls.doors = DOORS.map(({ name, events }) => {
 		const door = doors.find((candidate) => name.test(candidate.name));
-		const found = first(events);
+		// Der Türtaster im MAN („…Button“) öffnet nur mit Türfreigabe. Der allgemeine Befehl geht auch ohne.
+		const found = first(events).map((event) => event.replace(/^(DoorFrontOpenClose)Button$/, "$1"));
 		// Manche Busse haben Schalter für Türen, die es in dieser Ausführung nicht gibt.
 		if (doors.length ? !door : !found.length) return undefined;
 		return { ...(door?.open !== undefined && { on: door.open }), events: found };
