@@ -107,12 +107,13 @@ export class Telemetry {
 		const answers: string[] = [];
 		// Schon vor der ersten Abfrage, damit die Diagnose auch einen gescheiterten Tastendruck zeigt.
 		this.lastAction = { control, events, answers };
-		const current = async () => String((await this.#get<{ CurrentVehicle?: unknown }>(address, "player"))?.CurrentVehicle || "Current");
+		const current = async () => String((await this.#get<{ CurrentVehicle?: unknown }>(address, "player"))?.CurrentVehicle || "");
 		const id = await current();
 		// Frisch abfragen: Seit der letzten Abfrage kann sich der Zustand geändert haben.
 		const controls = readControls(pickVehicle(await this.#get<RawVehicle>(address, "vehicles/Current")));
-		// Bei einem Buswechsel dazwischen gehören Befehle und Ziel nicht zusammen: nichts senden.
-		if ((await current()) !== id) return false;
+		// Ohne Kennung des Busses oder bei einem Wechsel dazwischen ist das Ziel unklar: nichts senden.
+		// („Current“ taugt nicht als Ersatz, dort führt das Spiel keine Aktionen aus.)
+		if (!id || (await current()) !== id) return false;
 		events.push(...((kind === "door" ? controls?.doors[door - 1] : controls?.[kind])?.events ?? []));
 		const vehicle = encodeURIComponent(id);
 		const pause = () => new Promise((resolve) => setTimeout(resolve, BETWEEN_EVENTS));

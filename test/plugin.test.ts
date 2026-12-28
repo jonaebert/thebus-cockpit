@@ -193,6 +193,17 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	send("keyDown", "door");
 	await pressed(4);
 	assert.deepEqual(commands.slice(2), calls);
+	// Ohne Kennung des Busses wird nichts gesendet, die Taste warnt.
+	delete (answers["/player"] as Record<string, unknown>).CurrentVehicle;
+	const warned = alerts.length;
+	send("keyDown", "door");
+	for (const end = Date.now() + 8000; alerts.length === warned; await new Promise((r) => setTimeout(r, 20))) {
+		assert.ok(Date.now() < end, "Ohne Buskennung fehlt der Hinweis");
+	}
+	assert.equal(commands.length, 4);
+	(answers["/player"] as Record<string, unknown>).CurrentVehicle = "BP_Bus_C_1";
+	send("keyDown", "door");
+	await pressed(6);
 	send("willDisappear", "door");
 	send("willDisappear", "parkbrake");
 	send("willDisappear", "warning");
