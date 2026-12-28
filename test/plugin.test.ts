@@ -168,12 +168,12 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 		assert.ok(Date.now() < end, "Ohne passende Aktion fehlt der Hinweis");
 	}
 	assert.deepEqual(alerts, ["warning"]);
-	// Das Spiel lehnt manches mit Status 200 ab.
+	// „Action Failed“ kommt auch bei Aktionen, die gewirkt haben, und löst deshalb keinen Hinweis aus.
 	answers["/vehicles/BP_Bus_C_1/sendevent?event=FixingBrake"] = "Action Failed";
+	vehicle.FixingBrake = "true";
 	send("keyDown", "parkbrake");
-	for (const end = Date.now() + 8000; alerts.length < 2; await new Promise((r) => setTimeout(r, 20))) {
-		assert.ok(Date.now() < end, "Eine abgelehnte Aktion bleibt unbemerkt");
-	}
+	await shows("parkbrake", renderTile("parkbrake", brake(true)));
+	assert.deepEqual(alerts, ["warning"]);
 	send("willDisappear", "parkbrake");
 	send("willDisappear", "warning");
 

@@ -94,6 +94,12 @@ test("Haltestellenbremse mit getrennten Aktionen für an und aus", () => {
 	assert.deepEqual(man("Secondary"), { on: true, events: ["BusStopBrakeOff"] });
 });
 
+test("Die Beleuchtung eines Tasters zählt nicht als an", () => {
+	const brake = (value: number) => read({ AllLamps: { "LED Stop Brake": value } }).stopbrake?.on;
+	assert.equal(brake(0.30000001192092896), false);
+	assert.equal(brake(1), true);
+});
+
 test("Haltestellenbremse nur mit Lampe, wie im Scania", () => {
 	assert.deepEqual(read({ AllLamps: { LedStopBrake: 0 } }).stopbrake, { on: false, events: ["StopBrakeOnOff"] });
 });

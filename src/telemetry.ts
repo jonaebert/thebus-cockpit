@@ -114,8 +114,8 @@ export class Telemetry {
 			const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) });
 			const answer = (await response.text()).slice(0, 200);
 			answers.push(`${response.status} ${answer}`);
-			// Abgelehnte Aktionen meldet das Spiel trotzdem mit Status 200.
-			if (!response.ok || /failed/i.test(answer)) return false;
+			// Der Text taugt nicht als Fehlerzeichen: „Action Failed“ kommt auch, wenn die Aktion gewirkt hat.
+			if (!response.ok) return false;
 		}
 		setTimeout(() => this.setActive(this.#active), REFRESH_AFTER);
 		return events.length > 0;

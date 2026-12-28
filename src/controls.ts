@@ -64,7 +64,8 @@ function lamp(raw: RawVehicle, word: string): boolean | undefined {
 		const plain = name.toLowerCase().replace(/[^a-z]/g, "");
 		return plain.includes(word) && !plain.includes("emergency");
 	});
-	return found.length ? found.some(([, value]) => isOn(value)) : undefined;
+	// Schwaches Leuchten (0,3) ist nur die Beleuchtung des Tasters.
+	return found.length ? found.some(([, value]) => (number(value) ?? Number(isOn(value))) > 0.5) : undefined;
 }
 
 export function readControls(raw: RawVehicle | undefined): Controls | undefined {

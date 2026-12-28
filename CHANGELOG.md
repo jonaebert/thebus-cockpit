@@ -2,10 +2,14 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.5.3
+
+- Kein falsches Warnzeichen mehr, wenn das Spiel eine gelungene Aktion mit „Action Failed“ beantwortet.
+- Die Haltestellenbremse gilt nicht mehr als an, wenn nur ihr Taster schwach beleuchtet ist.
+
 ## 0.5.2
 
 - Wird bei offener Tür ein Flügel gesperrt, bleibt er in der Anzeige offen, mit Schloss.
-- Lehnt das Spiel eine Aktion ab, zeigt die Taste das Warnzeichen.
 
 ## 0.5.1
 
