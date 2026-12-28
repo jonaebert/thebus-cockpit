@@ -56,16 +56,21 @@ jobs:
         run: |
           file="dist/thebus-cockpit-${TAG#v}.streamDeckPlugin"
           test -f "$file"
-          # Wurde das Release schon auf der Webseite angelegt, fehlt nur noch die Datei.
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$file" --clobber
-            exit
-          fi
-          if [ -z "$(gh release list --limit 1)" ]; then
+          others=$(gh release list --json tagName --jq "map(select(.tagName != \"$TAG\")) | length")
+          if [ "$others" = 0 ]; then
             # Das erste Release beschreibt alles, was bis dahin entstanden ist.
             awk '/^## /{p=1} p' CHANGELOG.md > notes.md
           else
             awk -v v="${TAG#v}" '/^## /{p=($2==v);next} p' CHANGELOG.md > notes.md
+          fi
+          # Wurde das Release schon auf der Webseite angelegt, fehlen noch die Datei und eine leere Beschreibung.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$file" --clobber
+            body=$(gh release view "$TAG" --json body --jq .body)
+            if [[ ! "$body" =~ [^[:space:]] ]] && grep -q '[^[:space:]]' notes.md; then
+              gh release edit "$TAG" --notes-file notes.md
+            fi
+            exit
           fi
           if grep -q '[^[:space:]]' notes.md; then
             gh release create "$TAG" "$file" --title "$TAG" --notes-file notes.md --verify-tag
