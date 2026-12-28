@@ -29,6 +29,8 @@ export class Telemetry {
 	#wantsNavi = false;
 	#wantsBus = false;
 	#roadmap: Roadmap | undefined;
+	/** Karte des Spiels, zu der das geladene Straßennetz gehört. */
+	#roadmapLevel: string | undefined;
 	/** Vorher wird das Straßennetz nicht noch einmal geladen. */
 	#roadmapAfter = 0;
 	#line: { key: string; roadmap: Roadmap; points: Point[] } | undefined;
@@ -115,6 +117,8 @@ export class Telemetry {
 		const bus = parsePosition(this.raw.player?.GeoLocation);
 		const key = JSON.stringify(route?.Paths ?? []);
 		if (!trip || !bus || !/\d/.test(key)) return { state: "none" };
+		const level = this.raw.world?.Levelname;
+		if (this.#roadmap && level !== this.#roadmapLevel) this.#forgetRoadmap();
 		if (!this.#roadmap) {
 			void this.#loadRoadmap(address);
 			return { state: "loading" };
@@ -123,8 +127,9 @@ export class Telemetry {
 			this.#line = { key, roadmap: this.#roadmap, points: this.#roadmap.line(route) };
 		}
 		const navi = navigate(this.#roadmap, this.#line.points, bus, trip.stopPosition);
-		// Nach einem Wechsel der Stadt passen die Nummern nicht mehr zum geladenen Straßennetz.
-		if (navi.state !== "live") void this.#loadRoadmap(address);
+		// Ohne Treffer ist das Straßennetz unvollständig. Abseits der Route stimmt es, außer das Spiel
+		// nennt die Karte nicht und ein Wechsel der Stadt blieb deshalb unbemerkt.
+		if (navi.state === "none" || (navi.state === "off" && !level)) void this.#loadRoadmap(address);
 		return navi;
 	}
 
@@ -137,12 +142,13 @@ export class Telemetry {
 		if (Date.now() < this.#roadmapAfter) return;
 		this.#roadmapAfter = Infinity;
 		const generation = this.#generation;
+		const level = this.raw.world?.Levelname;
 		const raw = await this.#get<RawRoadmap>(address, "GeoJsonRoadmap", ROADMAP_TIMEOUT).catch(() => undefined);
 		if (generation !== this.#generation) return;
 		const roadmap = new Roadmap(raw);
 		// Für die Diagnose genügen Umfang und ein Beispiel.
 		this.raw.roadmap = { lanes: roadmap.size, example: raw?.features?.[0] };
-		if (roadmap.size > 0) this.#roadmap = roadmap;
+		if (roadmap.size > 0) [this.#roadmap, this.#roadmapLevel] = [roadmap, level];
 		this.#roadmapAfter = Date.now() + (roadmap.size > 0 ? 4 : 1) * ROADMAP_RETRY;
 	}
 

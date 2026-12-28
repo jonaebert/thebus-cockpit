@@ -72,7 +72,7 @@ export class Roadmap {
 	#lanes = new Map<number, Point[]>();
 
 	constructor(raw: RawRoadmap | undefined) {
-		const lines = (raw?.features ?? []).map((feature, index) => {
+		const lines = Object.values(raw?.features ?? []).map((feature, index) => {
 			const { type, coordinates } = feature?.geometry ?? {};
 			const flat = (type === "MultiLineString" && Array.isArray(coordinates) ? coordinates.flat() : coordinates) as unknown;
 			const points = (Array.isArray(flat) ? flat : []).filter(
@@ -110,7 +110,7 @@ export class Roadmap {
 	/** Verbindet die Fahrspuren der Route zu einer Linie. */
 	line(route: RawRoute | undefined): Point[] {
 		const line: Point[] = [];
-		for (const id of (route?.Paths ?? []).flatMap((path) => path?.PathLanes ?? [])) {
+		for (const id of Object.values(route?.Paths ?? []).flatMap((path) => path?.PathLanes ?? [])) {
 			const lane = this.#lanes.get(Number(id));
 			if (!lane) continue;
 			const end = line.at(-1);

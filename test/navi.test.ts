@@ -60,6 +60,8 @@ test("links, S-Kurve und Bogen", () => {
 test("ohne Route, abseits und mit unbrauchbaren Daten", () => {
 	assert.equal(navigate(map, map.line({}), geo([0, 0]), undefined).state, "none");
 	assert.equal(navigate(map, line, geo([900, 900]), undefined).state, "off");
+	for (const broken of [{ features: {} }, { features: 5 }, { features: "x" }, { features: [null] }]) assert.equal(new Roadmap(broken as never).size, 0);
+	for (const broken of [{ Paths: 5 }, { Paths: {} }, { Paths: [{ PathLanes: 7 }] }, { Paths: [null] }]) assert.deepEqual(map.line(broken as never), []);
 	assert.equal(map.line({ Paths: [{ PathLanes: [0, 3] }] }).length, 2, "eine weit entfernte Spur gehört nicht zur Linie");
 	assert.equal(new Roadmap(undefined).size, 0);
 	assert.equal(new Roadmap({ features: [{}, { geometry: { type: "Point", coordinates: [1, 2] } }] }).size, 0);

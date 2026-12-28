@@ -2,9 +2,12 @@
 
 Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein Stream Deck. Das Plugin ist noch eine **Beta** (Version 0.x). Aktuell zeigen die Tasten live Fahrplan, Navi, Tempo und Haltewunsch, die Bedienung des Busses ist [in Arbeit](https://github.com/jonaebert/thebus-cockpit/milestones).
 
+> [!NOTE]
+> **Mit KI erstellt:** Code, Gestaltung und Texte dieses Plugins hat Claude (Anthropic) nach Vorgaben von Jona Ebert geschrieben. Jona testet die Versionen im Spiel. Das Plugin ist inoffiziell und stammt nicht von TML-Studios oder Elgato.
+
 | Software | Stand |
 |---|---|
-| [OpenDeck](https://github.com/nekename/OpenDeck) unter Linux | im Spiel getestet, die Tasten Tempo und Haltewunsch noch nicht |
+| [OpenDeck](https://github.com/nekename/OpenDeck) unter Linux | im Spiel getestet |
 | Stream-Deck-Software ab 6.6 unter Windows | Plugin automatisch unter Windows geprüft, in der Software selbst noch ungetestet |
 | Stream-Deck-Software ab 6.6 unter macOS | ungetestet |
 
@@ -111,4 +114,4 @@ GitHub testet und baut das Plugin, übernimmt die Versionsnummer aus dem Tag und
 
 [MIT](LICENSE). Die eingebettete Schrift [Barlow](https://github.com/jpt/barlow) steht unter der [SIL Open Font License](assets/fonts/OFL.txt).
 
-Dieses Projekt ist inoffiziell und steht in keiner Verbindung zu TML-Studios oder Elgato. „The Bus“ ist ein Spiel von TML-Studios. Das Plugin ist mit Unterstützung von KI (Claude) entstanden.
+Dieses Projekt ist inoffiziell und steht in keiner Verbindung zu TML-Studios oder Elgato. „The Bus“ ist ein Spiel von TML-Studios.

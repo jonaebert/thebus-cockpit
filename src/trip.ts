@@ -22,6 +22,8 @@ export interface RawMission {
 }
 
 export interface RawWorld {
+	/** Name der Karte, zum Beispiel „Hamburg“. */
+	Levelname?: string;
 	DateTime?: string;
 	IsInMainMenu?: boolean | string;
 }

@@ -24,7 +24,7 @@ test("Rollstuhlwunsch über den Schalter bei Bussen ohne eigene Lampe", () => {
 });
 
 test("Ebusco: Rollstuhltaster nur zusammen mit dem Wunsch an derselben Tür", () => {
-	// Lampen aus Jonas Diagnose vom 28.12.2026, Taster am Rollstuhlplatz gedrückt.
+	// Lampen aus einer Diagnose im Spiel, Taster am Rollstuhlplatz gedrückt.
 	const pressed = {
 		LED_RequestButton_Door2: 1, LED_RequestButton_Door3: 0, LED_RequestButton_Door4: 0,
 		LED_RequestButtonSpecial_Door2: 1, LED_RequestButtonSpecial_Door3: 0, StopRequestSign: 1,

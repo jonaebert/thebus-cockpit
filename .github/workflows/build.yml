@@ -61,7 +61,12 @@ jobs:
             gh release upload "$TAG" "$file" --clobber
             exit
           fi
-          awk -v v="${TAG#v}" '/^## /{p=($2==v);next} p' CHANGELOG.md > notes.md
+          if [ -z "$(gh release list --limit 1)" ]; then
+            # Das erste Release beschreibt alles, was bis dahin entstanden ist.
+            awk '/^## /{p=1} p' CHANGELOG.md > notes.md
+          else
+            awk -v v="${TAG#v}" '/^## /{p=($2==v);next} p' CHANGELOG.md > notes.md
+          fi
           if grep -q '[^[:space:]]' notes.md; then
             gh release create "$TAG" "$file" --title "$TAG" --notes-file notes.md --verify-tag
           else

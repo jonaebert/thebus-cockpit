@@ -18,12 +18,13 @@ const FOLDER = fileURLToPath(new URL("../build/de.jonaebert.thebus.sdPlugin", im
 
 test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { timeout: 40_000 }, async (t) => {
 	let requests = 0;
+	let roadmapRequests = 0;
 	const time = (minute: string) => `2026-05-04T08:${minute}:00`;
 	const stops = [["Anfang", "00", 52.5], ["Ende", "02", 52.51]].map(([StopName, m, lat]) => ({
 		StopName, ArrivalTime: time(m as string), DepartureTime: time(m as string), GeoLocation: [lat, 13.4],
 	}));
 	const answers: Record<string, unknown> = {
-		"/world": { DateTime: "2026-05-04T08:03:15" },
+		"/world": { DateTime: "2026-05-04T08:03:15", Levelname: "Nord" },
 		"/player": { GeoLocation: [52.505, 13.4] },
 		"/mission": { Stops: stops, NextStopIndex: 1 },
 		"/vehicles/Current": { VehicleModel: "Citywide LF", Speed: 38.4, AllowedSpeed: 50, AllLamps: { TachoStopRequest: 1 }, Buttons: [] },
@@ -33,6 +34,7 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	const asked = new Set<string>();
 	const game = createServer((request, response) => {
 		requests++;
+		if (request.url === "/GeoJsonRoadmap") roadmapRequests++;
 		asked.add(request.url!);
 		// Das überzählige Komma schickt das Spiel wirklich so.
 		if (request.url === "/GeoJsonRoadmap") return void response.end(JSON.stringify(lanes).replace("{", "{,"));
@@ -137,6 +139,30 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 		send("willAppear", kind);
 		await shows(kind, renderTile(kind, { ...driving, bus }));
 	}
+
+	// Eine andere Stadt braucht ein neues Straßennetz, eine Fahrt abseits der Route nicht.
+	assert.equal(roadmapRequests, 1);
+	const { GeoLocation } = position;
+	position.GeoLocation = [52.505, 13.45];
+	const beside = images.get("navi");
+	const changed = async () => {
+		const end = Date.now() + 8000;
+		while (images.get("navi") === beside) {
+			assert.ok(Date.now() < end, "Navi reagiert nicht auf die neue Position");
+			await new Promise((r) => setTimeout(r, 50));
+		}
+	};
+	await changed();
+	await new Promise((r) => setTimeout(r, 1200));
+	assert.equal(roadmapRequests, 1);
+	position.GeoLocation = GeoLocation;
+	(answers["/world"] as { Levelname: string }).Levelname = "Süd";
+	await shows("navi", renderTile("navi", { ...driving, navi: map }));
+	assert.equal(roadmapRequests, 2);
+	await shows("delay", renderTile("delay", driving, { tolerance: 180, format: "minutes" }));
+	await shows("stop", renderTile("stop", driving));
+	await shows("departure", renderTile("departure", driving));
+	await shows("destination", renderTile("destination", driving));
 
 	const before = sent;
 	await new Promise((r) => setTimeout(r, 2200));
