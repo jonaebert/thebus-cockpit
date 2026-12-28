@@ -50,6 +50,6 @@ const archive = Object.fromEntries(
 	files.map((file) => [`${folder}/${relative(target, file).split(sep).join("/")}`, readFileSync(file)]),
 );
 mkdirSync(join(root, "dist"), { recursive: true });
-const output = join(root, "dist", `thebus-opendeck-${version}.streamDeckPlugin`);
+const output = join(root, "dist", `thebus-cockpit-${version}.streamDeckPlugin`);
 writeFileSync(output, zipSync(archive, { level: 9 }));
 console.log(`${relative(root, output)} (${files.length} Dateien, ${Math.round(readFileSync(output).length / 1024)} KB)`);

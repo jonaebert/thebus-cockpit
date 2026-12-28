@@ -1,6 +1,5 @@
-// Zentrale Einstellungsseite. Aus den Tasteneinstellungen erscheint sie innerhalb von OpenDeck und
-// fragt über ask(). Für das Zahnrad der Plugin-Verwaltung liefert das Plugin sie für ein eigenes
-// Fenster aus: nur auf diesem Rechner, nur auf Anforderung und mit geheimem Pfad.
+// Zentrale Einstellungsseite. Fragen der Seite beantwortet ask(). Für das eigene Fenster unter Linux
+// liefert das Plugin sie selbst aus: nur auf diesem Rechner, nur auf Anforderung und mit geheimem Pfad.
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";

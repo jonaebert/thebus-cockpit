@@ -1,5 +1,5 @@
-// Eigenes Fenster für die zentralen Einstellungen, wenn sie über das Zahnrad der Plugin-Verwaltung
-// geöffnet werden. Nur unter Linux, siehe plugin/settings/window.py.
+// Eigenes Fenster für die zentralen Einstellungen unter Linux, siehe
+// plugin/settings/window.py. Die Stream-Deck-Software öffnet Fenster aus den Tasteneinstellungen selbst.
 import { spawn, type ChildProcess } from "node:child_process";
 import { dirname, join } from "node:path";
 

@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width" />
-		<title>Fahrplan für The Bus – Einstellungen</title>
+		<title>Cockpit für The Bus – Einstellungen</title>
 		<style>
 			:root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; color: #e8ecf3; background: #12151c; }
 			body { margin: 0 auto; padding: 40px 20px; max-width: 560px; }
@@ -35,7 +35,7 @@
 		</style>
 	</head>
 	<body>
-		<h1>Fahrplan für The Bus</h1>
+		<h1>Cockpit für The Bus</h1>
 		<label for="address">Telemetrie-Adresse</label>
 		<form>
 			<input id="address" type="text" spellcheck="false" autocomplete="off" aria-describedby="message" />
@@ -71,7 +71,7 @@
 			const input = $("address");
 			let status;
 
-			// In OpenDeck läuft die Verbindung über das Fenster der Taste, im eigenen Fenster direkt zum Plugin.
+			// Von der Taste aus geöffnet, läuft die Verbindung über deren Einstellungen, sonst direkt zum Plugin.
 			const viaBrowser = {
 				async status() {
 					const response = await fetch("status");
@@ -127,7 +127,7 @@
 					$("delay-arrival").textContent = trip ? delay(trip.delayAtArrival) : none;
 					$("destination").textContent = trip ? `${trip.destination} (noch ${trip.stopsLeft})` : none;
 				} catch {
-					$("online").textContent = "Das Plugin antwortet nicht. Schließe diese Seite und öffne sie in OpenDeck neu.";
+					$("online").textContent = "Das Plugin antwortet nicht. Schließe diese Seite und öffne sie neu.";
 					$("online").className = "bad";
 				}
 				setTimeout(refresh, 1000);
@@ -143,7 +143,7 @@
 					if (input.value === entered) input.value = address === input.placeholder ? "" : address;
 					message(`Gespeichert: ${address}`, "good");
 				} catch {
-					message("Speichern hat nicht geklappt. Öffne die Seite in OpenDeck neu.", "bad");
+					message("Speichern hat nicht geklappt. Öffne die Seite neu.", "bad");
 				}
 			});
 
@@ -155,7 +155,7 @@
 					field.textContent = "Gespeichert";
 					field.className = "good";
 				} catch {
-					field.textContent = "Speichern hat nicht geklappt. Öffne die Seite in OpenDeck neu.";
+					field.textContent = "Speichern hat nicht geklappt. Öffne die Seite neu.";
 					field.className = "bad";
 				}
 			});
@@ -172,7 +172,7 @@
 			$("copy").addEventListener("click", async () => {
 				const text = JSON.stringify(status, null, "\t");
 				try {
-					// Innerhalb von OpenDeck kann die moderne Zwischenablage gesperrt sein oder fehlen.
+					// Hier kann die moderne Zwischenablage gesperrt sein oder fehlen.
 					try {
 						await navigator.clipboard.writeText(text);
 					} catch {

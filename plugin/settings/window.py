@@ -1,6 +1,6 @@
 """Zeigt die zentralen Einstellungen in einem eigenen Fenster.
 
-OpenDeck kann von der Plugin-Verwaltung aus kein Fenster öffnen. OpenDeck braucht unter Linux aber
+OpenDeck bietet Plugins kein eigenes Fenster an. OpenDeck braucht unter Linux aber
 selbst GTK und WebKitGTK, deshalb genügt hier das ohnehin vorhandene Python ohne Zusatzpakete.
 Die Adresse kommt über die Standardeingabe, damit sie nicht in der Prozessliste steht. Endet das Plugin, reißt die Standardeingabe ab und das Fenster schließt sich.
 """
@@ -41,12 +41,12 @@ pointer, text, number = ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int
 url = sys.stdin.readline().strip().encode()
 icon = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../images/plugin@2x.png")
 
-function(glib, "g_set_prgname", None, text)(b"thebus-opendeck")
+function(glib, "g_set_prgname", None, text)(b"thebus-cockpit")
 if not function(gtk, "gtk_init_check", number, pointer, pointer)(None, None):
     sys.exit("Kein Bildschirm gefunden")
 
 window = function(gtk, "gtk_window_new", pointer, number)(0)
-function(gtk, "gtk_window_set_title", None, pointer, text)(window, "Fahrplan für The Bus".encode())
+function(gtk, "gtk_window_set_title", None, pointer, text)(window, "Cockpit für The Bus".encode())
 function(gtk, "gtk_window_set_default_size", None, pointer, number, number)(window, 760, 820)
 function(gtk, "gtk_window_set_position", None, pointer, number)(window, 1)
 function(gtk, "gtk_window_set_icon_from_file", number, pointer, text, pointer)(window, os.fsencode(icon), None)

@@ -1,11 +1,11 @@
 {
-	"name": "thebus-opendeck",
+	"name": "thebus-cockpit",
 	"version": "0.0.0",
 	"private": true,
-	"description": "Fahrplananzeige für The Bus auf dem Stream Deck, gebaut für OpenDeck unter Linux",
+	"description": "Stream-Deck-Plugin für The Bus, für die Stream-Deck-Software und OpenDeck",
 	"license": "MIT",
 	"author": "Jona Ebert",
-	"repository": "github:jonaebert/thebus-opendeck",
+	"repository": "github:jonaebert/thebus-cockpit",
 	"type": "module",
 	"engines": {
 		"node": ">=22.18"

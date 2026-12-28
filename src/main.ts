@@ -25,7 +25,7 @@ interface DeckEvent {
 function argument(name: string): string {
 	const value = process.argv[process.argv.indexOf(name) + 1];
 	if (!process.argv.includes(name) || value === undefined) {
-		console.error(`Argument ${name} fehlt. Das Plugin wird von OpenDeck gestartet, nicht von Hand.`);
+		console.error(`Argument ${name} fehlt. Das Plugin wird von OpenDeck oder der Stream-Deck-Software gestartet.`);
 		process.exit(1);
 	}
 	return value;
@@ -53,9 +53,14 @@ function applySettings(settings: GlobalSettings): void {
 	keys.forEach((key, context) => draw(context, key));
 }
 
-async function showSettings(): Promise<void> {
+async function showWindow(): Promise<{ url: string; opened: boolean }> {
 	const url = await settingsPage.open();
-	if (!(await openWindow(url))) socket.send(JSON.stringify({ event: "openUrl", payload: { url } }));
+	return { url, opened: await openWindow(url) };
+}
+
+async function showSettings(): Promise<void> {
+	const { url, opened } = await showWindow();
+	if (!opened) socket.send(JSON.stringify({ event: "openUrl", payload: { url } }));
 }
 
 function draw(context: string, key: Key): void {
@@ -77,10 +82,12 @@ function handle(message: DeckEvent): void {
 	}
 	if (!context) return;
 	if (event === "sendToPlugin") {
-		const answer = settingsPage.ask(message.payload ?? {});
-		const payload = { id: message.payload?.id, answer };
-		socket.send(JSON.stringify({ event: "sendToPropertyInspector", action, context, payload }));
-		return;
+		const reply = (answer: object) => {
+			const payload = { id: message.payload?.id, answer };
+			socket.send(JSON.stringify({ event: "sendToPropertyInspector", action, context, payload }));
+		};
+		if (message.payload?.request !== "openWindow") return reply(settingsPage.ask(message.payload ?? {}));
+		return void showWindow().then(({ opened }) => reply({ opened }), () => reply({ opened: false }));
 	}
 	if (event === "willAppear") {
 		const kind = action.slice(ACTION_PREFIX.length);

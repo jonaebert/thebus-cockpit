@@ -1,6 +1,12 @@
-# Fahrplan für The Bus
+# Cockpit für The Bus
 
-Zeigt den Fahrplan aus [The Bus](https://store.steampowered.com/app/491540/The_Bus/) live auf den Tasten deines Stream Decks. Gebaut für [OpenDeck](https://github.com/nekename/OpenDeck) unter Linux.
+Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein Stream Deck. Aktuell zeigen die Tasten live den Fahrplan, die Bedienung des Busses ist [in Arbeit](https://github.com/jonaebert/thebus-cockpit/milestones).
+
+| Software | Stand |
+|---|---|
+| [OpenDeck](https://github.com/nekename/OpenDeck) unter Linux | im Spiel getestet |
+| Stream-Deck-Software ab 6.6 unter Windows | Plugin automatisch unter Windows geprüft, in der Software selbst noch ungetestet |
+| Stream-Deck-Software ab 6.6 unter macOS | ungetestet |
 
 ![Tasten in verschiedenen Situationen](docs/vorschau.png)
 
@@ -23,15 +29,25 @@ Bei **Verspätung** kannst du einstellen, ab welcher Abweichung der Bus nicht me
 
 **Telemetrie-Adresse:** Voreingestellt ist `127.0.0.1:37337`, also das Spiel auf demselben Rechner. Läuft The Bus auf einem anderen Rechner, öffne die zentralen Einstellungen und trag dort dessen Adresse ein, zum Beispiel `192.168.1.20`. Ohne Portangabe gilt `37337`. Die Adresse gilt für alle Tasten. Ein leeres Feld stellt den Standard wieder her.
 
-**Zentrale Einstellungen öffnen:** Klicke eine beliebige The-Bus-Taste an und dann auf **Zentrale Einstellungen öffnen**. Die Seite erscheint innerhalb von OpenDeck. Über das Zahnrad unter **Plugins** öffnet sich dieselbe Seite in einem eigenen Fenster. Fehlen dafür Python 3 oder WebKitGTK, erscheint sie im Browser.
+**Zentrale Einstellungen öffnen:** Klicke eine beliebige The-Bus-Taste an und dann auf **Zentrale Einstellungen öffnen**. In OpenDeck geht das auch über das Zahnrad unter **Plugins**. Beides öffnet ein eigenes Fenster. Fehlen dafür unter Linux Python 3 oder WebKitGTK, erscheint die Seite innerhalb von OpenDeck oder im Browser.
 
 ## Installieren
 
+Lade zuerst die `.streamDeckPlugin`-Datei aus dem [neuesten Release](https://github.com/jonaebert/thebus-cockpit/releases/latest).
+
+**OpenDeck unter Linux**
+
 1. Installiere [Node.js](https://nodejs.org) ab Version 20. `node --version` zeigt dir, was du hast.
-2. Lade die `.streamDeckPlugin`-Datei aus dem [neuesten Release](https://github.com/jonaebert/thebus-opendeck/releases/latest).
-3. Wähle in OpenDeck unter **Plugins** den Punkt **Aus Datei installieren** und dann die Datei.
-4. Schalte in den Einstellungen von The Bus die **Telemetrie** ein und starte das Spiel neu.
-5. Zieh die Tasten aus der Kategorie **The Bus** auf dein Deck.
+2. Wähle in OpenDeck unter **Plugins** den Punkt **Aus Datei installieren** und dann die Datei.
+
+**Stream-Deck-Software unter Windows**
+
+1. Öffne die Datei mit einem Doppelklick und bestätige die Installation. Node.js bringt die Software selbst mit.
+
+**Danach**
+
+1. Schalte in den Einstellungen von The Bus die **Telemetrie** ein und starte das Spiel neu.
+2. Zieh die Tasten aus der Kategorie **The Bus** auf dein Deck.
 
 ## Wenn etwas nicht stimmt
 
@@ -39,7 +55,7 @@ Die zentralen Einstellungen zeigen live, was das Spiel meldet, und kopieren die 
 
 - **„Spiel nicht verbunden“:** Das Spiel läuft nicht oder die Telemetrie ist aus. `curl http://127.0.0.1:37337/world` muss Daten liefern (bei einem anderen Rechner mit dessen Adresse). Prüfe dann auch die Telemetrie-Adresse in den zentralen Einstellungen.
 - **„Keine Fahrt“:** Das Spiel läuft, aber es ist keine Linie mit Fahrplan aktiv.
-- **Die Verspätung wirkt falsch:** Öffne ein [Issue](https://github.com/jonaebert/thebus-opendeck/issues) und häng die Diagnose aus den zentralen Einstellungen an, am besten während der Fahrt kopiert.
+- **Die Verspätung wirkt falsch:** Öffne ein [Issue](https://github.com/jonaebert/thebus-cockpit/issues) und häng die Diagnose aus den zentralen Einstellungen an, am besten während der Fahrt kopiert.
 
 ## So entsteht die Verspätung
 
@@ -47,11 +63,11 @@ The Bus liefert keine fertige Verspätung, nur Fahrplanzeiten, Spieluhr und Posi
 
 ## Wie es weitergeht
 
-Geplant sind vor allem Tasten, die den Bus bedienen, etwa für Türen, Bremsen und Blinker. Der Stand steht in der [Roadmap](https://github.com/jonaebert/thebus-opendeck/issues/15).
+Geplant sind vor allem Tasten, die den Bus bedienen, etwa für Türen, Bremsen und Blinker. Der Stand steht bei den [Meilensteinen](https://github.com/jonaebert/thebus-cockpit/milestones).
 
 ## Stand der Tests
 
-Getestet ist das Plugin automatisch gegen ein simuliertes Spiel und ein simuliertes OpenDeck unter Linux. Die originale Stream-Deck-Software unter Windows und macOS sollte funktionieren, ist aber **ungetestet**.
+Bei jeder Änderung laufen Tests unter Linux und Windows gegen ein simuliertes Spiel und eine simulierte Stream-Deck-Software. In der echten Stream-Deck-Software ist das Plugin noch **ungetestet**. Rückmeldungen dazu sind willkommen.
 
 ## Selbst bauen
 
@@ -73,12 +89,12 @@ npm run preview  # erneuert docs/vorschau.png
 | `plugin/inspector/` | Einstellungen der Tasten |
 | `src/settings-page.ts`, `src/settings-window.ts`, `plugin/settings/` | Zentrale Einstellungen mit Diagnose |
 | `src/text.ts` | Textsatz mit eingebetteter Schrift |
-| `src/main.ts` | Verbindung zu OpenDeck |
+| `src/main.ts` | Verbindung zu OpenDeck oder zur Stream-Deck-Software |
 
 ## Neue Version veröffentlichen
 
 1. Beschreibe die Änderungen in `CHANGELOG.md` unter der neuen Versionsnummer. Ohne Eintrag erstellt GitHub die Beschreibung selbst.
-2. Setze einen Tag: `git tag v2.4.0 && git push origin v2.4.0`. Alternativ legst du auf GitHub unter **Releases** ein neues Release mit diesem Tag an.
+2. Setze einen Tag: `git tag v2.6.0 && git push origin v2.6.0`. Alternativ legst du auf GitHub unter **Releases** ein neues Release mit diesem Tag an.
 
 GitHub testet und baut das Plugin, übernimmt die Versionsnummer aus dem Tag und hängt die `.streamDeckPlugin`-Datei an das Release. Im Quellcode muss dafür keine Version geändert werden.
 

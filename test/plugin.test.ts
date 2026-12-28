@@ -157,15 +157,29 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 		}
 	};
 	const windows = () => (existsSync(windowUrl) ? readFileSync(windowUrl, "utf8").trim().split("\n") : []);
-	await until(() => windows().length > 0 && windows().at(-1) !== "", "Das Einstellungsfenster wird nicht geöffnet");
-	await new Promise((r) => setTimeout(r, 300));
-	assert.equal(new Set(windows()).size, 1);
-	assert.deepEqual(openedUrls, [], "mit eigenem Fenster kein Browser");
+	const ask = (payload: object) =>
+		socket.send(JSON.stringify({ event: "sendToPlugin", action: "de.jonaebert.thebus.clock", context: "clock", payload }));
+	const answered = async (id: number, answer: object) => {
+		await until(() => toInspector.length > 0, "Das Plugin antwortet den Tasteneinstellungen nicht");
+		assert.deepEqual(toInspector.splice(0), [
+			{ event: "sendToPropertyInspector", action: "de.jonaebert.thebus.clock", context: "clock", payload: { id, answer } },
+		]);
+	};
+	// Das eigene Fenster gibt es nur unter Linux, sonst übernimmt die Stream-Deck-Software.
+	const ownWindow = process.platform === "linux";
+	if (ownWindow) {
+		await until(() => windows().length > 0 && windows().at(-1) !== "", "Das Einstellungsfenster wird nicht geöffnet");
+		await new Promise((r) => setTimeout(r, 300));
+		assert.equal(new Set(windows()).size, 1);
+		assert.deepEqual(openedUrls, [], "mit eigenem Fenster kein Browser");
+	}
+	ask({ id: 6, request: "openWindow" });
+	await answered(6, { opened: ownWindow });
 	fakePython("exit 1");
 	socket.send(JSON.stringify({ event: "showSettingsInterface" }));
 	await until(() => openedUrls.length > 0, "Ohne Fenster öffnet sich nicht der Browser");
 	const openedUrl = openedUrls[0]!;
-	assert.equal(openedUrl, windows()[0]);
+	if (ownWindow) assert.equal(openedUrl, windows()[0]);
 	const save = (request: object) => fetch(`${openedUrl}save`, { method: "POST", body: JSON.stringify(request) });
 	const post = (address: string) => save({ request: "saveAddress", address });
 	assert.match(await (await fetch(openedUrl)).text(), /Telemetrie-Adresse/);
@@ -189,13 +203,9 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	await shows("clock", renderTile("clock", { online: true, clock: 78330 }));
 	assert.deepEqual(saved, { event: "setGlobalSettings", context: "de.jonaebert.thebus.sdPlugin", payload: { address: other, delayAt: "now" } });
 
-	const ask = (payload: object) =>
-		socket.send(JSON.stringify({ event: "sendToPlugin", action: "de.jonaebert.thebus.clock", context: "clock", payload }));
 	ask({ id: 7, request: "saveAddress", address: "" });
 	await shows("clock", renderTile("clock", driving));
-	assert.deepEqual(toInspector, [
-		{ event: "sendToPropertyInspector", action: "de.jonaebert.thebus.clock", context: "clock", payload: { id: 7, answer: { address: "127.0.0.1:37337" } } },
-	]);
+	await answered(7, { address: "127.0.0.1:37337" });
 
 	const exit = once(plugin, "exit");
 	socket.close();

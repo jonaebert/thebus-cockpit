@@ -19,7 +19,7 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, _info, actionI
 		new Promise((resolve, reject) => {
 			const id = ++lastId;
 			waiting.set(id, resolve);
-			setTimeout(() => waiting.delete(id) && reject(new Error("Keine Antwort vom Plugin")), 3000);
+			setTimeout(() => waiting.delete(id) && reject(new Error("Keine Antwort vom Plugin")), 8000);
 			send({ event: "sendToPlugin", payload: { ...request, id } });
 		});
 
@@ -46,7 +46,11 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, _info, actionI
 		status: () => ask({ request: "status" }),
 		save: ask,
 	};
-	// OpenDeck zeigt das neue Fenster groß innerhalb der eigenen Oberfläche an.
-	document.querySelector("#open-settings").addEventListener("click", () => window.open("../settings/settings.html"));
+	document.querySelector("#open-settings").addEventListener("click", async () => {
+		// Unter Linux öffnet das Plugin ein eigenes Fenster. Die Stream-Deck-Software macht das bei
+		// window.open selbst, OpenDeck zeigt die Seite damit ersatzweise in der eigenen Oberfläche.
+		const { opened } = await ask({ request: "openWindow" }).catch(() => ({}));
+		if (!opened) window.open("../settings/settings.html");
+	});
 	show();
 }
