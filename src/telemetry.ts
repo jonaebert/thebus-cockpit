@@ -1,10 +1,14 @@
 // Fragt die Telemetrie-Schnittstelle von The Bus ab, solange mindestens eine Taste sichtbar ist.
-import { TripTracker, type GameState, type RawMission, type RawPlayer, type RawWorld, type Snapshot } from "./trip.ts";
+import { navigate, Roadmap, type Navi, type Point, type RawRoadmap, type RawRoute } from "./navi.ts";
+import { parsePosition, TripTracker, type GameState, type RawMission, type RawPlayer, type RawWorld, type Snapshot } from "./trip.ts";
 
-export type Connection = { online: false } | ({ online: true } & GameState);
+export type Connection = { online: false } | ({ online: true; navi?: Navi } & GameState);
 
 const POLL_EVERY = 1000;
 const TIMEOUT = 2500;
+/** Das Straßennetz ist mehrere Megabyte groß. */
+const ROADMAP_TIMEOUT = 20_000;
+const ROADMAP_RETRY = 15_000;
 /** So viele Fehlversuche in Folge werden überbrückt, z. B. während eines Ladebildschirms. */
 const TOLERATED_FAILURES = 2;
 
@@ -20,7 +24,12 @@ export class Telemetry {
 	#failures = 0;
 	current: Connection = { online: false };
 	/** Letzte Rohdaten des Spiels, für die Diagnose auf der Einstellungsseite. */
-	raw: Snapshot = {};
+	raw: Snapshot & { route?: RawRoute; roadmap?: object } = {};
+	#wantsNavi = false;
+	#roadmap: Roadmap | undefined;
+	/** Vorher wird das Straßennetz nicht noch einmal geladen. */
+	#roadmapAfter = 0;
+	#line: { key: string; roadmap: Roadmap; points: Point[] } | undefined;
 
 	constructor(address: string, onChange: (connection: Connection) => void) {
 		this.#address = address;
@@ -34,6 +43,7 @@ export class Telemetry {
 		this.#generation++;
 		this.#tracker = new TripTracker();
 		this.#failures = 0;
+		this.#forgetRoadmap();
 		this.current = { online: false };
 		this.raw = {};
 		this.#onChange(this.current);
@@ -43,6 +53,11 @@ export class Telemetry {
 
 	get address(): string {
 		return this.#address;
+	}
+
+	/** Route und Straßennetz werden nur abgefragt, wenn eine Navi-Taste sichtbar ist. */
+	setNavi(wanted: boolean): void {
+		this.#wantsNavi = wanted;
 	}
 
 	setActive(active: boolean): void {
@@ -65,10 +80,14 @@ export class Telemetry {
 			const world = await this.#get<RawWorld>(address, "world");
 			const player = await this.#get<RawPlayer>(address, "player");
 			const mission = await this.#get<RawMission>(address, "mission");
+			// Das Navi ist eine Zugabe. Klemmt es, laufen die übrigen Tasten weiter.
+			const route = this.#wantsNavi ? await this.#get<RawRoute>(address, "routelaneids").catch(() => undefined) : undefined;
 			if (generation === this.#generation) {
 				this.#failures = 0;
-				this.raw = { world, player, mission };
-				connection = { online: true, ...this.#tracker.update(this.raw) };
+				this.raw = { world, player, mission, ...(this.#wantsNavi && { route, roadmap: this.raw.roadmap }) };
+				const state = this.#tracker.update(this.raw);
+				connection = { online: true, ...state };
+				if (this.#wantsNavi) connection.navi = this.#navigate(state, route, address);
 			}
 		} catch {
 			if (generation === this.#generation && ++this.#failures > TOLERATED_FAILURES) connection = { online: false };
@@ -81,13 +100,51 @@ export class Telemetry {
 		this.#timer = setTimeout(() => void this.#poll(), Math.max(100, POLL_EVERY - (Date.now() - started)));
 	}
 
-	/** Wirft nur, wenn das Spiel nicht erreichbar ist. Unbrauchbare Antworten ergeben `undefined`. */
-	async #get<T extends object>(address: string, path: string): Promise<T | undefined> {
-		const response = await fetch(`http://${address}/${path}`, { signal: AbortSignal.timeout(TIMEOUT) });
+	#navigate({ trip }: GameState, route: RawRoute | undefined, address: string): Navi {
+		const bus = parsePosition(this.raw.player?.GeoLocation);
+		const key = JSON.stringify(route?.Paths ?? []);
+		if (!trip || !bus || !/\d/.test(key)) return { state: "none" };
+		if (!this.#roadmap) {
+			void this.#loadRoadmap(address);
+			return { state: "loading" };
+		}
+		if (this.#line?.key !== key || this.#line.roadmap !== this.#roadmap) {
+			this.#line = { key, roadmap: this.#roadmap, points: this.#roadmap.line(route) };
+		}
+		const navi = navigate(this.#roadmap, this.#line.points, bus, trip.stopPosition);
+		// Nach einem Wechsel der Stadt passen die Nummern nicht mehr zum geladenen Straßennetz.
+		if (navi.state !== "live") void this.#loadRoadmap(address);
+		return navi;
+	}
+
+	#forgetRoadmap(): void {
+		this.#roadmap = this.#line = undefined;
+		this.#roadmapAfter = 0;
+	}
+
+	async #loadRoadmap(address: string): Promise<void> {
+		if (Date.now() < this.#roadmapAfter) return;
+		this.#roadmapAfter = Infinity;
+		const generation = this.#generation;
+		const raw = await this.#get<RawRoadmap>(address, "GeoJsonRoadmap", ROADMAP_TIMEOUT).catch(() => undefined);
+		if (generation !== this.#generation) return;
+		const roadmap = new Roadmap(raw);
+		// Für die Diagnose genügen Umfang und ein Beispiel.
+		this.raw.roadmap = { lanes: roadmap.size, example: raw?.features?.[0] };
+		if (roadmap.size > 0) this.#roadmap = roadmap;
+		this.#roadmapAfter = Date.now() + (roadmap.size > 0 ? 4 : 1) * ROADMAP_RETRY;
+	}
+
+	/**
+	 * Wirft nur, wenn das Spiel nicht erreichbar ist. Unbrauchbare Antworten ergeben `undefined`.
+	 * Beim Straßennetz schickt das Spiel mitunter ein überzähliges Komma am Anfang.
+	 */
+	async #get<T extends object>(address: string, path: string, timeout = TIMEOUT): Promise<T | undefined> {
+		const response = await fetch(`http://${address}/${path}`, { signal: AbortSignal.timeout(timeout) });
 		const body = await response.text();
 		if (!response.ok) return undefined;
 		try {
-			const data: unknown = JSON.parse(body.replace(/^\uFEFF/, ""));
+			const data: unknown = JSON.parse(body.replace(/^\uFEFF/, "").replace(/^\s*\{\s*,/, "{"));
 			return data && typeof data === "object" ? (data as T) : undefined;
 		} catch {
 			return undefined;

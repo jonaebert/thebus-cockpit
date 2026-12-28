@@ -1,6 +1,7 @@
 // Gestaltung der Tasten. Jede Taste hat oben eine Beschriftung, in der Mitte den Wert und
 // unten eine „Strecke“, die denselben Wert als Position zeigt.
 import type { DelayAt } from "./address.ts";
+import type { Navi, NaviView, Point } from "./navi.ts";
 import type { Connection } from "./telemetry.ts";
 import { drawText, fitBlock, fitLine, measure } from "./text.ts";
 import type { Trip } from "./trip.ts";
@@ -11,6 +12,7 @@ export const TILES = {
 	departure: "Abfahrt",
 	clock: "Spielzeit",
 	destination: "Ziel",
+	navi: "Navi",
 } as const;
 export type TileKind = keyof typeof TILES;
 
@@ -182,6 +184,53 @@ function destinationTile(trip: Trip): string {
 	);
 }
 
+/** Pixel je Meter. Nach vorn reicht der Ausschnitt rund 170 Meter. */
+const MAP_SCALE = 0.6;
+const BUS_X = 72;
+const BUS_Y = 118;
+
+export function formatDistance(metres: number): string {
+	const rounded = Math.round(Math.max(0, metres) / 10) * 10;
+	return rounded < 1000 ? `${rounded} m` : `${(rounded / 1000).toFixed(1).replace(".", ",")} km`;
+}
+
+function naviTile(navi: NaviView, atStop: boolean): string {
+	const place = ([x, y]: Point): Point => [BUS_X + x * MAP_SCALE, BUS_Y - y * MAP_SCALE];
+	const draw = (points: Point[]) =>
+		"M" + points.map((p) => place(p).map((v) => clamp(v, -999, 999).toFixed(1)).join(" ")).join("L");
+	const lines = (d: string, color: string, width: number) =>
+		`<path d="${d}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+	const { route, roads, turn, stop } = navi;
+	// Alles hinter dem Kartenrand weglassen, sonst wird das Bild bei langen Linien unnötig groß.
+	const end = route.findIndex(([x, y]) => Math.hypot(x, y) > 400);
+	const [stopX, stopY] = stop ? place(stop.at) : [0, 0];
+	const turnNext = turn && (!stop || turn.metres < stop.metres);
+	const metres = turnNext ? turn.metres : stop?.metres;
+	const bend = `<path d="M14 22H27a7 7 0 0 1 7 7V37M21 14L13 22L21 30" stroke="${COLOR.route}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+	const symbol = turnNext
+		? turn.direction === "left"
+			? bend
+			: `<g transform="translate(48)"><g transform="scale(-1 1)">${bend}</g></g>`
+		: `<circle cx="24" cy="25" r="9" stroke="${COLOR.route}" stroke-width="5"/>`;
+	const text = atStop && !turnNext ? "Am Halt" : metres === undefined ? "Navi" : formatDistance(metres);
+	const width = RIGHT - 46;
+	return frame(
+		(roads.length ? lines(roads.map(draw).join(""), COLOR.track, 6) : "") +
+			lines(draw(end < 0 ? route : route.slice(0, end + 1)), COLOR.route, 7) +
+			(stop ? `<circle cx="${stopX.toFixed(1)}" cy="${stopY.toFixed(1)}" r="7" fill="${COLOR.background}" stroke="${COLOR.value}" stroke-width="5"/>` : "") +
+			`<path d="M72 102L84 130L72 123L60 130Z" fill="${COLOR.value}" stroke="${COLOR.background}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/>` +
+			`<rect width="144" height="46" fill="${COLOR.backgroundTop}"/>` +
+			symbol +
+			drawText(text, 46, 35, { face: "display", size: fitLine(text, "display", width, 30), fill: COLOR.value }),
+	);
+}
+
+const NAVI_MESSAGES: Record<Exclude<Navi["state"], "live">, string> = {
+	loading: "Karte lädt",
+	none: "Keine Route",
+	off: "Abseits der Route",
+};
+
 export function renderTile(kind: TileKind, connection: Connection, settings: TileSettings = {}, delayAt: DelayAt = "now"): string {
 	if (!connection.online) return idle(kind, "Spiel nicht verbunden");
 	if (kind === "clock") return connection.clock === undefined ? idle(kind, "Keine Daten") : clockTile(connection.clock);
@@ -197,5 +246,9 @@ export function renderTile(kind: TileKind, connection: Connection, settings: Til
 			return departureTile(trip);
 		case "destination":
 			return destinationTile(trip);
+		case "navi": {
+			const navi = connection.navi ?? { state: "loading" };
+			return navi.state === "live" ? naviTile(navi, trip.atStop) : idle(kind, NAVI_MESSAGES[navi.state]);
+		}
 	}
 }

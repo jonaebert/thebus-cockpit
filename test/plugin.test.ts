@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, type WebSocket } from "ws";
+import { navigate, Roadmap, type RawRoute } from "../src/navi.ts";
 import { renderTile, type TileKind, type TileSettings } from "../src/tiles.ts";
 import type { Trip } from "../src/trip.ts";
 
@@ -25,9 +26,15 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 		"/world": { DateTime: "2026-05-04T08:03:15" },
 		"/player": { GeoLocation: [52.505, 13.4] },
 		"/mission": { Stops: stops, NextStopIndex: 1 },
+		"/routelaneids": { Paths: [{ PathLanes: [0] }] },
 	};
+	const lanes = { type: "FeatureCollection", features: [{ geometry: { type: "LineString", coordinates: [[13.4, 52.5], [13.4, 52.511]] } }] };
+	const asked = new Set<string>();
 	const game = createServer((request, response) => {
 		requests++;
+		asked.add(request.url!);
+		// Das überzählige Komma schickt das Spiel wirklich so.
+		if (request.url === "/GeoJsonRoadmap") return void response.end(JSON.stringify(lanes).replace("{", "{,"));
 		response.end(`\uFEFF${JSON.stringify(answers[request.url!])}`);
 	});
 	const startGame = async () => {
@@ -115,6 +122,14 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	send("didReceiveSettings", "delay", { tolerance: "180", format: "minutes" });
 	await shows("delay", renderTile("delay", driving, { tolerance: 180, format: "minutes" }));
 
+	assert.ok(!asked.has("/routelaneids"), "ohne Navi-Taste keine Kartenabfrage");
+	send("willAppear", "navi");
+	const roadmap = new Roadmap(lanes);
+	const position = answers["/player"] as { GeoLocation: [number, number] };
+	const map = navigate(roadmap, roadmap.line(answers["/routelaneids"] as RawRoute), position.GeoLocation, [52.51, 13.4]);
+	assert.equal(map.state, "live");
+	await shows("navi", renderTile("navi", { ...driving, navi: map }));
+
 	const before = sent;
 	await new Promise((r) => setTimeout(r, 2200));
 	assert.equal(sent, before, "unveränderte Tasten werden nicht neu gesendet");
@@ -139,7 +154,7 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	setAddress("");
 	await shows("clock", renderTile("clock", driving));
 
-	for (const kind of ["delay", "stop", "departure", "clock", "destination"] as const) send("willDisappear", kind);
+	for (const kind of ["delay", "stop", "departure", "clock", "destination", "navi"] as const) send("willDisappear", kind);
 	await new Promise((r) => setTimeout(r, 500));
 	const quiet = requests;
 	await new Promise((r) => setTimeout(r, 2200));

@@ -1,10 +1,10 @@
 # Änderungen
 
-## 2.5.0
+## 0.1.0
 
-Erste öffentliche Version, von Grund auf neu gebaut.
+Erste öffentliche Version, von Grund auf neu gebaut. Bis 1.0.0 gilt das Plugin als Beta.
 
-- Fünf Tasten: Verspätung, Nächster Halt, Abfahrt, Spielzeit und Ziel
+- Sechs Tasten: Verspätung, Nächster Halt, Abfahrt, Spielzeit, Ziel und Navi
 - Eigenes Design mit einer Strecke am unteren Rand jeder Taste
 - Einstellbare Pünktlichkeitsgrenze, Anzeige wahlweise ohne Sekunden
 - Zentrale Einstellungen mit Telemetrie-Adresse, Verbindungsstatus und Diagnose in einem eigenen Fenster

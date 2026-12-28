@@ -36,7 +36,10 @@ let globalSettings: GlobalSettings = {};
 const socket = new WebSocket(`ws://127.0.0.1:${argument("-port")}`);
 const telemetry = new Telemetry(DEFAULT_ADDRESS, () => keys.forEach((key, context) => draw(context, key)));
 
-const updateActivity = () => telemetry.setActive(keys.size > 0 || settingsPage.isOpen);
+const updateActivity = () => {
+	telemetry.setNavi([...keys.values()].some((key) => key.kind === "navi"));
+	telemetry.setActive(keys.size > 0 || settingsPage.isOpen);
+};
 const settingsPage = new SettingsPage(telemetry, {
 	settings: () => globalSettings,
 	save(changes) {

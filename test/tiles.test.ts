@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fitBlock, measure } from "../src/text.ts";
-import { formatClock, formatDelay, renderTile, TILES, type TileKind } from "../src/tiles.ts";
+import { formatClock, formatDelay, formatDistance, renderTile, TILES, type TileKind } from "../src/tiles.ts";
 
 test("Plus heißt zu spät, Minus zu früh", () => {
 	assert.equal(formatDelay(135), "+2:15");
@@ -21,6 +21,10 @@ test("Abfahrt und Verspätung nennen bei Überziehung denselben Wert", () => {
 	const sameAs = (delay: number) => renderTile("departure", { online: true, clock: 28940, trip: { ...trip, untilDeparture: -delay, delay } });
 	assert.equal(departure(80, "now"), sameAs(80));
 	assert.equal(departure(80, "arrival"), sameAs(65));
+});
+
+test("Entfernungen gerundet", () => {
+	assert.deepEqual([-3, 4, 126, 996, 1240].map(formatDistance), ["0 m", "0 m", "130 m", "1,0 km", "1,2 km"]);
 });
 
 test("Uhrzeit", () => assert.equal(formatClock(65 * 60 + 59), "01:05"));

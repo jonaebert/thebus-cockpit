@@ -44,6 +44,8 @@ export interface Trip {
 	/** Haltestelle, an der der Bus steht, sonst die nächste. */
 	stop: string;
 	atStop: boolean;
+	/** Lage von `stop`. */
+	stopPosition?: GeoPoint;
 	/** Planmäßige Abfahrt an `stop` in Sekunden seit Mitternacht. */
 	departure?: number;
 	/** Sekunden bis zur Abfahrt, negativ = überfällig. */
@@ -91,7 +93,7 @@ export function timeBetween(from: number, to: number): number {
 	return span > DAY / 2 ? span - DAY : span;
 }
 
-function parsePosition(value: unknown): GeoPoint | undefined {
+export function parsePosition(value: unknown): GeoPoint | undefined {
 	if (!value || typeof value !== "object") return undefined;
 	const [lat, lon] = Array.isArray(value) ? value : [(value as { Y?: unknown }).Y, (value as { X?: unknown }).X];
 	return typeof lat === "number" && typeof lon === "number" && Number.isFinite(lat + lon) ? [lat, lon] : undefined;
@@ -279,6 +281,7 @@ export class TripTracker {
 			delayAtArrival: here === undefined ? this.#delayAtArrival(stops[next]!, before, delay, clock) : delay,
 			stop: stop.name,
 			atStop: here !== undefined,
+			stopPosition: stop.position,
 			departure: stop.departure,
 			untilDeparture:
 				clock === undefined || stop.departure === undefined ? undefined : timeBetween(clock, stop.departure),

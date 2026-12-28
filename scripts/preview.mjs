@@ -8,6 +8,13 @@ const trip = {
 	legProgress: 0.55, destination: "Mäckeritzwiesen", stopsLeft: 12, stopsTotal: 30,
 };
 const game = (changes = {}, clock = 66040) => ({ online: true, clock, trip: { ...trip, ...changes } });
+const navi = {
+	state: "live",
+	route: [[0, 0], [0, 62], [4, 72], [14, 76], [130, 80]],
+	roads: [[[0, -60], [0, 220]], [[-130, 70], [130, 80]], [[-70, -60], [-78, 220]], [[-75, 20], [0, 16]], [[66, 78], [72, -60]]],
+	turn: { direction: "right", metres: 70 },
+	stop: { at: [60, 78], metres: 130 },
+};
 const tiles = [
 	["delay", game()],
 	["delay", game({ delay: 25 })],
@@ -22,7 +29,7 @@ const tiles = [
 	["delay", game({ delay: 754 }), { format: "minutes" }],
 	["delay", game({ delay: 3725 })],
 	["destination", game({ stopsLeft: 0, stop: "Mäckeritzwiesen" })],
-	["stop", { online: true, clock: 66040 }],
+	["navi", { ...game(), navi }],
 	["delay", { online: false }],
 ];
 const columns = 5, size = 144, gap = 16;

@@ -4,7 +4,7 @@
 	"Name": "Cockpit für The Bus",
 	"Version": "0.0.0.0",
 	"Author": "Jona Ebert",
-	"Description": "Fahrplan aus The Bus live auf deinen Tasten: Verspätung, nächster Halt, Abfahrt, Spielzeit und Ziel.",
+	"Description": "Fahrplan und Navi aus The Bus live auf deinen Tasten: Verspätung, nächster Halt, Abfahrt, Spielzeit, Ziel und Navi.",
 	"URL": "https://github.com/jonaebert/thebus-cockpit",
 	"Icon": "images/plugin",
 	"Category": "The Bus",
@@ -58,6 +58,14 @@
 			"Icon": "images/destination",
 			"Controllers": ["Keypad"],
 			"States": [{ "Image": "images/destination-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.navi",
+			"Name": "Navi",
+			"Tooltip": "Karte in Fahrtrichtung mit Route, nächster Abbiegung und nächstem Halt.",
+			"Icon": "images/navi",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/navi-key", "ShowTitle": false }]
 		}
 	]
 }

@@ -1,10 +1,10 @@
 # Cockpit für The Bus
 
-Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein Stream Deck. Aktuell zeigen die Tasten live den Fahrplan, die Bedienung des Busses ist [in Arbeit](https://github.com/jonaebert/thebus-cockpit/milestones).
+Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein Stream Deck. Das Plugin ist noch eine **Beta** (Version 0.x). Aktuell zeigen die Tasten live Fahrplan und Navi, die Bedienung des Busses ist [in Arbeit](https://github.com/jonaebert/thebus-cockpit/milestones).
 
 | Software | Stand |
 |---|---|
-| [OpenDeck](https://github.com/nekename/OpenDeck) unter Linux | im Spiel getestet |
+| [OpenDeck](https://github.com/nekename/OpenDeck) unter Linux | im Spiel getestet, die Navi-Taste noch nicht |
 | Stream-Deck-Software ab 6.6 unter Windows | Plugin automatisch unter Windows geprüft, in der Software selbst noch ungetestet |
 | Stream-Deck-Software ab 6.6 unter macOS | ungetestet |
 
@@ -19,6 +19,7 @@ Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein St
 | **Abfahrt** | Planmäßige Abfahrt mit Countdown, bei Überziehung rot die Verspätung | Füllt sich in den letzten fünf Minuten |
 | **Spielzeit** | Uhrzeit im Spiel | Sekunden der laufenden Minute |
 | **Ziel** | Endstation und Zahl der verbleibenden Halte | Fortschritt der ganzen Fahrt |
+| **Navi** | Karte in Fahrtrichtung mit Route, nächster Abbiegung oder nächstem Halt und der Entfernung dorthin | entfällt |
 
 Bei **Verspätung** kannst du einstellen, ab welcher Abweichung der Bus nicht mehr als pünktlich gilt und ob Sekunden angezeigt werden.
 
@@ -61,6 +62,10 @@ Die zentralen Einstellungen zeigen live, was das Spiel meldet, und kopieren die 
 
 The Bus liefert keine fertige Verspätung, nur Fahrplanzeiten, Spieluhr und Position. An einer Haltestelle vergleicht das Plugin die Spieluhr mit der planmäßigen Abfahrt. Unterwegs verteilt es die Fahrzeit nach Luftlinie auf die Strecke zwischen zwei Halten. Dort ist der Wert also eine Schätzung, die bei Umwegen etwas schwanken kann. Die Vorhersage für den nächsten Halt teilt die restliche Luftlinie durch das Tempo der letzten Abschnitte.
 
+## So entsteht das Navi
+
+The Bus meldet das Straßennetz und die Fahrspuren deiner Route, aber keine Abbiegehinweise. Das Plugin zeichnet daraus die Karte und erkennt Abbiegungen am Verlauf der Route. Eine enge Kurve kann deshalb auch als Abbiegung erscheinen, und Hinweise zu Fahrspuren oder Kreisverkehren gibt es nicht. Ist die Navi-Taste nicht sichtbar, fragt das Plugin die Karte nicht ab.
+
 ## Wie es weitergeht
 
 Geplant sind vor allem Tasten, die den Bus bedienen, etwa für Türen, Bremsen und Blinker. Der Stand steht bei den [Meilensteinen](https://github.com/jonaebert/thebus-cockpit/milestones).
@@ -84,6 +89,7 @@ npm run preview  # erneuert docs/vorschau.png
 |---|---|
 | `src/trip.ts` | Fahrtlogik und Verspätung |
 | `src/telemetry.ts` | Abfrage des Spiels |
+| `src/navi.ts` | Karte und Abbiegungen |
 | `src/tiles.ts` | Gestaltung der Tasten |
 | `src/address.ts` | Prüfung der Telemetrie-Adresse |
 | `plugin/inspector/` | Einstellungen der Tasten |
@@ -94,7 +100,7 @@ npm run preview  # erneuert docs/vorschau.png
 ## Neue Version veröffentlichen
 
 1. Beschreibe die Änderungen in `CHANGELOG.md` unter der neuen Versionsnummer. Ohne Eintrag erstellt GitHub die Beschreibung selbst.
-2. Setze einen Tag: `git tag v2.6.0 && git push origin v2.6.0`. Alternativ legst du auf GitHub unter **Releases** ein neues Release mit diesem Tag an.
+2. Setze einen Tag: `git tag v0.2.0 && git push origin v0.2.0`. Alternativ legst du auf GitHub unter **Releases** ein neues Release mit diesem Tag an.
 
 GitHub testet und baut das Plugin, übernimmt die Versionsnummer aus dem Tag und hängt die `.streamDeckPlugin`-Datei an das Release. Im Quellcode muss dafür keine Version geändert werden.
 
