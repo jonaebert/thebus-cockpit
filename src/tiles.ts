@@ -378,14 +378,13 @@ const LOOKS: Record<ControlKind, Look> = {
 	driverlight: { color: COLOR.route, symbol: (_, color) => driverSymbol(color) },
 };
 
-/** Eine offene Tür geht vor. Ob die Freigabe an ist, zeigen weiter Haken und Strich. */
+/** Eine offene Tür geht vor, ohne Haken. Ob die Freigabe an ist, zeigt der Strich unten. */
 function clearanceWithOpenDoor(open: number[], control: Control): string {
 	const on = control.on === true;
 	const title = open.length === 1 ? `${TILES.door} ${open[0]} offen` : `${open.length} Türen offen`;
 	return frame(
 		label(title, COLOR.route) +
 			doorSymbol(true, COLOR.route) +
-			(on ? stroke("M58 74L68 84L88 62", COLOR.onTime) : "") +
 			line(START, END, on ? COLOR.onTime : COLOR.track, control.events.length ? "" : "0.1 13.61"),
 	);
 }

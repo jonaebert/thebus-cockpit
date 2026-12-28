@@ -6,6 +6,7 @@ Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle
 
 - Neue Tasten: Kneeling (absenken, anheben, Automatik), Rampe, Innenlicht (ein/aus, gedimmt, hell) und Fahrerlicht.
 - Die Taste „Haltewunsch“ setzt den Wunsch beim Drücken zurück, wenn der Bus das anbietet.
+- Die Türfreigabe zeigt keinen Haken mehr, solange sie eine offene Tür anzeigt.
 - Die Diagnose enthält auch die Schalter für Kneeling und Licht.
 - Die neuen Funktionen sind im Spiel noch ungetestet.
 
