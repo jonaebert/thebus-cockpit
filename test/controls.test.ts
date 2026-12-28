@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pickVehicle } from "../src/bus.ts";
-import { readControls, WingMemory } from "../src/controls.ts";
+import { readControls, WingMemory, type Wing } from "../src/controls.ts";
 
 const button = (Name: string, State: string, ...Actions: string[]) => ({ Name, State, Actions });
 const door = (Name: string, Open = "false") => ({ Name, Open });
@@ -78,7 +78,7 @@ test("Sperren bei offener Tür bewegt keinen Flügel", () => {
 	const free = "Primary";
 	// Rechts gesperrt geöffnet, dann links gesperrt und rechts freigegeben: Links bleibt offen.
 	assert.deepEqual(front("true", free, locked).wings, ["left"]);
-	assert.deepEqual(front("true", locked, free), { on: true, events: [], locked: ["left"], wings: ["left"] });
+	assert.deepEqual(front("true", locked, free), { on: true, events: [], locked: ["left"], wings: ["left"], travel: 0.5 });
 	// Nach dem Schließen zählt beim nächsten Öffnen die neue Sperre.
 	assert.equal(front("false", locked, free, "0.0").wings, undefined);
 	assert.deepEqual(front("true", locked, free).wings, ["right"]);
@@ -170,4 +170,24 @@ test("Mercedes: ein Schalter für beide Flügel, Seiten andersherum als beim MAN
 	assert.equal(locked("Primary"), undefined);
 	assert.deepEqual(locked("Tertiary"), ["left"]);
 	assert.deepEqual(locked("Secondary"), ["right"]);
+});
+
+test("Flügel: schnelles Schließen und Öffnen zeigt den neuen Stand", () => {
+	const front = (memory: WingMemory, locked: Wing, travel: number) => {
+		const controls = { doors: [{ on: true, events: [], travel, wings: [locked === "left" ? "right" : "left"] as Wing[] }] };
+		memory.apply(controls, "bus");
+		return controls.doors[0]!.wings;
+	};
+	// Die Tür läuft sichtbar zurück und wieder auf.
+	const seen = new WingMemory();
+	front(seen, "right", 0.5);
+	assert.deepEqual(front(seen, "left", 0.2), ["left"]);
+	assert.deepEqual(front(seen, "left", 0.4), ["right"]);
+	// Zwei Tastendrücke zwischen zwei Abfragen.
+	const pressed = new WingMemory();
+	front(pressed, "right", 0.5);
+	pressed.pressed(true);
+	assert.deepEqual(front(pressed, "left", 0.5), ["left"]);
+	pressed.pressed(true);
+	assert.deepEqual(front(pressed, "left", 0.5), ["right"]);
 });

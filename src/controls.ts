@@ -16,6 +16,8 @@ export interface Control {
 	wings?: Wing[];
 	/** Der Weg der Tür belegt, dass wirklich beide Flügel offen sind. */
 	bothOpen?: boolean;
+	/** Weg der vorderen Tür von 0 bis 1, sofern für die Flügel gebraucht. */
+	travel?: number;
 	/** Die Tür ist zu, und der Bus lässt sie gerade nicht öffnen. */
 	blocked?: boolean;
 }
@@ -108,6 +110,7 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 	if (front?.on && (combined || WINGS.some((wing) => buttonWith(lockAction(wing))))) {
 		// Der Weg der Tür steht bei 0,5, wenn nur ein Flügel offen ist, und bei 1, wenn beide offen sind.
 		const progress = doors.find(({ name }) => DOORS[0]!.name.test(name))?.progress ?? 0;
+		front.travel = progress;
 		if (progress > 0.6) front.bothOpen = true;
 		front.wings = front.bothOpen ? [...WINGS] : WINGS.filter((wing) => !locked.includes(wing));
 	}
@@ -157,14 +160,36 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 export class WingMemory {
 	#vehicle: string | undefined;
 	#wings: Wing[] | undefined;
+	#travel = 0;
+	/** Die Tür geht gerade zu, oder das wurde ihr befohlen. */
+	#closing = false;
 
 	apply(controls: Controls | undefined, vehicle: string): void {
 		const front = controls?.doors[0];
-		if (vehicle !== this.#vehicle || !front?.wings) this.#wings = undefined;
+		if (vehicle !== this.#vehicle || !front?.wings) this.#forget();
 		this.#vehicle = vehicle;
 		if (!front?.wings) return;
-		// Nur der Weg der Tür darf den gemerkten Stand ändern, Entsperren allein öffnet keinen Flügel.
+		// Wer schnell schließt und wieder öffnet, den sieht keine Abfrage mit geschlossener Tür. Läuft
+		// die Tür erst zurück und dann wieder auf, gilt deshalb der neue Stand der Sperre.
+		const travel = front.travel ?? 0;
+		if (this.#wings && travel < this.#travel) this.#closing = true;
+		else if (this.#closing && travel > this.#travel) this.#forget();
+		this.#travel = travel;
+		// Sonst darf nur der Weg der Tür den Stand ändern, Entsperren allein öffnet keinen Flügel.
 		if (!this.#wings || front.bothOpen) this.#wings = front.wings;
 		front.wings = this.#wings;
+	}
+
+	/** Die vordere Tür wurde über eine Taste betätigt. `open`: ihr Zustand davor. */
+	pressed(open: boolean): void {
+		// Zu einer geschlossenen Tür oder ein zweiter Druck nach dem Schließen: Sie öffnet neu.
+		if (!open || this.#closing) this.#forget();
+		else this.#closing = true;
+	}
+
+	#forget(): void {
+		this.#wings = undefined;
+		this.#closing = false;
+		this.#travel = 0;
 	}
 }

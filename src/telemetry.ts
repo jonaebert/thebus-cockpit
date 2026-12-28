@@ -120,6 +120,7 @@ export class Telemetry {
 		const target = kind === "door" ? controls?.doors[door - 1] : controls?.[kind];
 		events.push(...(target?.events ?? []));
 		const vehicle = encodeURIComponent(id);
+		if (kind === "door" && door === 1 && target?.on !== undefined) this.#wings.pressed(target.on);
 		const pause = () => new Promise((resolve) => setTimeout(resolve, BETWEEN_EVENTS));
 		const call = async (command: string, event: string) => {
 			const url = `http://${address}/vehicles/${vehicle}/${command}?event=${encodeURIComponent(event)}`;

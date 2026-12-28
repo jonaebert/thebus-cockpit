@@ -4,7 +4,7 @@ import { CONTROLS, type ControlKind } from "./controls.ts";
 import { DEFAULT_ADDRESS, parseAddress, type GlobalSettings } from "./address.ts";
 import { SettingsPage } from "./settings-page.ts";
 import { openWindow } from "./settings-window.ts";
-import { Telemetry } from "./telemetry.ts";
+import { Telemetry, type Connection } from "./telemetry.ts";
 import { blockedDoorTile, doorNumber, renderTile, TILES, type TileKind, type TileSettings } from "./tiles.ts";
 
 const ACTION_PREFIX = "de.jonaebert.thebus.";
@@ -37,6 +37,10 @@ function argument(name: string): string {
 
 /** So lange steht eine Meldung auf der Taste. */
 const NOTICE_TIME = 3000;
+/** So lange ist ein Blinker hell und dann gleich lang dunkel, etwa wie im Bus. */
+const BLINK_TIME = 360;
+const BLINKERS: readonly TileKind[] = ["left", "right", "warning"];
+let blinkTimer: NodeJS.Timeout | undefined;
 const keys = new Map<string, Key>();
 let globalSettings: GlobalSettings = {};
 const socket = new WebSocket(`ws://127.0.0.1:${argument("-port")}`);
@@ -75,9 +79,37 @@ async function showSettings(): Promise<void> {
 	if (!opened) socket.send(JSON.stringify({ event: "openUrl", payload: { url } }));
 }
 
+type Blinker = "left" | "right" | "warning";
+
+/** Die Bedienzustände, falls diese Taste gerade blinken soll. */
+const blinking = (kind: TileKind, connection: Connection) => {
+	if (!connection.online || !BLINKERS.includes(kind)) return undefined;
+	return connection.controls?.[kind as Blinker]?.on === true ? connection.controls : undefined;
+};
+
+/** In der Dunkelphase sieht ein eingeschalteter Blinker aus wie ein ausgeschalteter. */
+function blink(kind: TileKind, connection: Connection): Connection {
+	const controls = blinking(kind, connection);
+	if (!controls) return connection;
+	blinkTimer ??= setInterval(redrawBlinkers, BLINK_TIME);
+	// Nach der Uhr, damit alle Blinker im selben Takt laufen.
+	if (Math.floor(Date.now() / BLINK_TIME) % 2 === 0) return connection;
+	return { ...connection, controls: { ...controls, [kind]: { ...controls[kind as Blinker]!, on: false } } } as Connection;
+}
+
+function redrawBlinkers(): void {
+	const lit = [...keys].filter(([, key]) => BLINKERS.includes(key.kind));
+	if (!lit.some(([, key]) => blinking(key.kind, telemetry.current))) {
+		clearInterval(blinkTimer);
+		blinkTimer = undefined;
+	}
+	lit.forEach(([context, key]) => draw(context, key));
+}
+
 function draw(context: string, key: Key): void {
 	const doorTiles = [...keys.values()].filter(({ kind }) => kind === "door").map(({ settings }) => doorNumber(settings));
-	const svg = key.notice ?? renderTile(key.kind, telemetry.current, key.settings, globalSettings.delayAt, doorTiles);
+	const shown = blink(key.kind, telemetry.current);
+	const svg = key.notice ?? renderTile(key.kind, shown, key.settings, globalSettings.delayAt, doorTiles);
 	if (svg === key.shown || socket.readyState !== WebSocket.OPEN) return;
 	key.shown = svg;
 	const image = `data:image/svg+xml,${encodeURIComponent(svg)}`;

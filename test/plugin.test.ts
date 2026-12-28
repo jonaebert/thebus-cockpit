@@ -178,6 +178,11 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 		assert.ok(Date.now() < end, "Ohne passende Aktion fehlt der Hinweis");
 	}
 	assert.deepEqual(alerts, ["warning"]);
+	// Ein eingeschalteter Warnblinker wechselt zwischen hell und dunkel.
+	vehicle.WarningLights = "true";
+	for (const on of [true, false, true]) await shows("warning", renderTile("warning", { ...driving, controls: { doors: [], warning: { on, events: [] } } }));
+	vehicle.WarningLights = "false";
+	await shows("warning", renderTile("warning", { ...driving, controls: { doors: [], warning: { on: false, events: [] } } }));
 	// „Action Failed“ kommt auch bei Aktionen, die gewirkt haben, und löst deshalb keinen Hinweis aus.
 	answers["/vehicles/BP_Bus_C_1/sendevent?event=FixingBrake"] = "Action Failed";
 	vehicle.FixingBrake = "true";
