@@ -183,10 +183,12 @@ function stopTile(trip: Trip): string {
 function departureTile(trip: Trip): string {
 	if (trip.departure === undefined) return idle("departure", "Keine Daten");
 	const left = trip.untilDeparture;
-	const overdue = left !== undefined && left < 0;
+	const passed = left !== undefined && left < 0;
+	// An der Endstation kann der Bus zu früh angekommen sein. Dann ist nach der Abfahrtszeit nichts überfällig.
+	const overdue = passed && (trip.delay === undefined || trip.delay > 0);
 	// Bei Überziehung steht hier derselbe Wert wie auf der Taste „Verspätung“.
 	const late = overdue ? (trip.delay ?? -left) : 0;
-	const extra = left === undefined || Math.max(left, late) >= 6000 ? "" : overdue ? formatDelay(late) : (left < 600 ? "in " : "") + formatSpan(left);
+	const extra = left === undefined || (passed && !overdue) || Math.max(left, late) >= 6000 ? "" : overdue ? formatDelay(late) : (left < 600 ? "in " : "") + formatSpan(left);
 	const fill = overdue ? COLOR.late : COLOR.route;
 	// Die Strecke läuft in den letzten fünf Minuten vor der Abfahrt voll.
 	const x = at(left === undefined ? 0 : 1 - left / 300);

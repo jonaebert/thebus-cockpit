@@ -23,6 +23,13 @@ test("Abfahrt und Verspätung nennen bei Überziehung denselben Wert", () => {
 	assert.equal(departure(80, "arrival"), sameAs(65));
 });
 
+test("Abfahrt: früh an der Endstation ist nach der Abfahrtszeit nichts überfällig", () => {
+	const trip = { stop: "B", atStop: true, legProgress: 1, destination: "B", stopsLeft: 0, stopsTotal: 2, departure: 28920, delay: -120 };
+	const tile = (untilDeparture: number) => renderTile("departure", { online: true, clock: 28920, trip: { ...trip, untilDeparture } });
+	// Kein Zusatzwert und kein Rot, also dasselbe Bild, egal wie lange die Zeit vorbei ist.
+	assert.equal(tile(-5), tile(-300));
+});
+
 test("Entfernungen gerundet", () => {
 	assert.deepEqual([-3, 4, 126, 996, 1240].map(formatDistance), ["0 m", "0 m", "130 m", "1,0 km", "1,2 km"]);
 });

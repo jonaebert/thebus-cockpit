@@ -39,6 +39,12 @@ test("Haltewunsch an den Türen, Wahrheitswerte auch als Text", () => {
 	assert.equal(request({}, [{ StopRequest: "false" }]), "none");
 });
 
+test("Haltewunsch: Feldnamen auch klein geschrieben", () => {
+	assert.equal(request({}, [{ stopRequest: "true" }]), "stop");
+	const bus = readBus({ AllLamps: { "DB Stop Request": 1 }, Buttons: [{ name: "Wheelchair Request", state: "Secondary" }] });
+	assert.equal(bus?.stopRequest, "wheelchair");
+});
+
 test("Tempo und Limit", () => {
 	assert.deepEqual(readBus({ Speed: -4.6, AllowedSpeed: 30.0 }), { speed: 4.6, limit: 30, stopRequest: undefined });
 	assert.deepEqual(readBus({ Speed: "12.5", AllowedSpeed: 0 }), { speed: 12.5, stopRequest: undefined });

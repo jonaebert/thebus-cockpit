@@ -156,7 +156,7 @@ export class Telemetry {
 		if (target?.guard && !confirmed) return { outcome: "confirm" };
 		events.push(...(target?.events ?? []));
 		const vehicle = encodeURIComponent(id);
-		if (kind === "door" && door === 1 && target?.on !== undefined) this.#wings.pressed(target.on);
+		if (kind === "door" && door === 1 && events.length && target?.on !== undefined) this.#wings.pressed(target.on);
 		const pause = () => new Promise((resolve) => setTimeout(resolve, BETWEEN_EVENTS));
 		const call = async (command: string, event: string) => {
 			const url = `http://${address}/vehicles/${vehicle}/${command}?event=${encodeURIComponent(event)}`;
@@ -246,20 +246,22 @@ export class Telemetry {
 			const mission = await this.#get<RawMission>(address, "mission");
 			// Fahrzeug und Navi sind Zugaben. Klemmen sie, laufen die übrigen Tasten weiter.
 			const id = String((player as { CurrentVehicle?: unknown } | undefined)?.CurrentVehicle);
-			const vehicle = this.#wantsBus
+			// Einmal festhalten: Kommt während der Abfrage eine Taste dazu, gilt sie erst ab der nächsten.
+			const [wantsBus, wantsNavi] = [this.#wantsBus, this.#wantsNavi];
+			const vehicle = wantsBus
 				? await this.#get<RawVehicle>(address, "vehicles/Current").then(
 						(found) => ((this.#vehicleOf = id), pickVehicle(found)),
 						// Daten eines anderen Busses nicht weiterverwenden.
 						() => (this.#vehicleOf === id ? this.raw.vehicle : undefined),
 					)
 				: undefined;
-			const route = this.#wantsNavi ? await this.#get<RawRoute>(address, "routelaneids").catch(() => undefined) : undefined;
+			const route = wantsNavi ? await this.#get<RawRoute>(address, "routelaneids").catch(() => undefined) : undefined;
 			if (generation === this.#generation) {
 				this.#failures = 0;
-				this.raw = { world, player, mission, ...(this.#wantsBus && { vehicle }), ...(this.#wantsNavi && { route, roadmap: this.raw.roadmap }) };
+				this.raw = { world, player, mission, ...(wantsBus && { vehicle }), ...(wantsNavi && { route, roadmap: this.raw.roadmap }) };
 				const state = this.#tracker.update(this.raw);
 				connection = { online: true, ...state };
-				if (this.#wantsBus) {
+				if (wantsBus) {
 					connection.bus = readBus(vehicle);
 					connection.controls = readControls(vehicle);
 					this.#wings.apply(connection.controls, id);
@@ -267,7 +269,7 @@ export class Telemetry {
 					this.#kneel.apply(connection.controls, id);
 					this.#applyFlipped(connection.controls, id);
 				}
-				if (this.#wantsNavi) connection.navi = this.#navigate(state, route, address);
+				if (wantsNavi) connection.navi = this.#navigate(state, route, address);
 			}
 		} catch {
 			if (generation === this.#generation && ++this.#failures > TOLERATED_FAILURES) connection = { online: false };
