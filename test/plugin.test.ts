@@ -38,10 +38,12 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	};
 	const lanes = { type: "FeatureCollection", features: [{ geometry: { type: "LineString", coordinates: [[13.4, 52.5], [13.4, 52.511]] } }] };
 	const asked = new Set<string>();
+	const commands: string[] = [];
 	const game = createServer((request, response) => {
 		requests++;
 		if (request.url === "/GeoJsonRoadmap") roadmapRequests++;
 		asked.add(request.url!);
+		if (request.url!.includes("/sendevent")) commands.push(request.url!);
 		// Das überzählige Komma schickt das Spiel wirklich so.
 		if (request.url === "/GeoJsonRoadmap") return void response.end(JSON.stringify(lanes).replace("{", "{,"));
 		response.end(`\uFEFF${JSON.stringify(answers[request.url!])}`);
@@ -159,7 +161,15 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	vehicle.FixingBrake = "false";
 	send("keyDown", "parkbrake");
 	await shows("parkbrake", renderTile("parkbrake", brake(false)));
-	assert.ok(asked.has("/vehicles/BP_Bus_C_1/sendevent?event=FixingBrake"));
+	const pressed = async (count: number) => {
+		for (const end = Date.now() + 8000; commands.length < count; await new Promise((r) => setTimeout(r, 20))) {
+			assert.ok(Date.now() < end, "Kein Befehl gesendet");
+		}
+		await new Promise((r) => setTimeout(r, 300));
+		assert.equal(commands.length, count, "genau ein Befehl je Tastendruck");
+	};
+	await pressed(1);
+	assert.equal(commands[0], "/vehicles/BP_Bus_C_1/sendevent?event=FixingBrake");
 	assert.deepEqual(alerts, []);
 	send("willAppear", "warning");
 	await shows("warning", renderTile("warning", { ...driving, controls: { doors: [] } }));
@@ -173,6 +183,7 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	vehicle.FixingBrake = "true";
 	send("keyDown", "parkbrake");
 	await shows("parkbrake", renderTile("parkbrake", brake(true)));
+	await pressed(2);
 	assert.deepEqual(alerts, ["warning"]);
 	// Der MAN nennt nur seinen Türtaster. Gesendet wird der allgemeine Befehl, der auch ohne Türfreigabe wirkt.
 	vehicle.Buttons = [{ Name: "Door 1", State: "Off", Actions: ["DoorFrontOpenCloseButton"] }];
@@ -180,9 +191,8 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	answers[open] = "Action Failed";
 	send("willAppear", "door");
 	send("keyDown", "door");
-	for (const end = Date.now() + 8000; !asked.has(open); await new Promise((r) => setTimeout(r, 20))) {
-		assert.ok(Date.now() < end, "Der Türbefehl wird nicht gesendet");
-	}
+	await pressed(3);
+	assert.equal(commands[2], open);
 	send("willDisappear", "door");
 	send("willDisappear", "parkbrake");
 	send("willDisappear", "warning");

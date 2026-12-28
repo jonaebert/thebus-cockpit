@@ -33,6 +33,8 @@ export class Telemetry {
 	/** Letzter Tastendruck, für die Diagnose. */
 	lastAction: { control: string; events: string[]; answers: string[] } | undefined;
 	#failures = 0;
+	/** Zu welchem Bus die zuletzt gelesenen Fahrzeugdaten gehören. */
+	#vehicleOf = "";
 	current: Connection = { online: false };
 	/** Letzte Rohdaten des Spiels, für die Diagnose auf der Einstellungsseite. */
 	raw: Snapshot & { vehicle?: RawVehicle; route?: RawRoute; roadmap?: object } = {};
@@ -100,14 +102,19 @@ export class Telemetry {
 
 	async #send(kind: ControlKind, door: number): Promise<boolean> {
 		const address = this.#address;
-		// Frisch abfragen: Seit der letzten Abfrage kann sich der Zustand oder der Bus geändert haben.
-		const controls = readControls(pickVehicle(await this.#get<RawVehicle>(address, "vehicles/Current")));
-		const control = kind === "door" ? controls?.doors[door - 1] : controls?.[kind];
-		const player = await this.#get<RawPlayer & { CurrentVehicle?: unknown }>(address, "player");
-		const vehicle = encodeURIComponent(String(player?.CurrentVehicle || "Current"));
-		const events = control?.events ?? [];
+		const control = kind === "door" ? `door ${door}` : kind;
+		const events: string[] = [];
 		const answers: string[] = [];
-		this.lastAction = { control: kind === "door" ? `door ${door}` : kind, events, answers };
+		// Schon vor der ersten Abfrage, damit die Diagnose auch einen gescheiterten Tastendruck zeigt.
+		this.lastAction = { control, events, answers };
+		const current = async () => String((await this.#get<{ CurrentVehicle?: unknown }>(address, "player"))?.CurrentVehicle || "Current");
+		const id = await current();
+		// Frisch abfragen: Seit der letzten Abfrage kann sich der Zustand geändert haben.
+		const controls = readControls(pickVehicle(await this.#get<RawVehicle>(address, "vehicles/Current")));
+		// Bei einem Buswechsel dazwischen gehören Befehle und Ziel nicht zusammen: nichts senden.
+		if ((await current()) !== id) return false;
+		events.push(...((kind === "door" ? controls?.doors[door - 1] : controls?.[kind])?.events ?? []));
+		const vehicle = encodeURIComponent(id);
 		for (const [i, event] of events.entries()) {
 			if (i > 0) await new Promise((resolve) => setTimeout(resolve, BETWEEN_EVENTS));
 			const url = `http://${address}/vehicles/${vehicle}/sendevent?event=${encodeURIComponent(event)}`;
@@ -132,8 +139,13 @@ export class Telemetry {
 			const player = await this.#get<RawPlayer>(address, "player");
 			const mission = await this.#get<RawMission>(address, "mission");
 			// Fahrzeug und Navi sind Zugaben. Klemmen sie, laufen die übrigen Tasten weiter.
+			const id = String((player as { CurrentVehicle?: unknown } | undefined)?.CurrentVehicle);
 			const vehicle = this.#wantsBus
-				? await this.#get<RawVehicle>(address, "vehicles/Current").then(pickVehicle, () => this.raw.vehicle)
+				? await this.#get<RawVehicle>(address, "vehicles/Current").then(
+						(found) => ((this.#vehicleOf = id), pickVehicle(found)),
+						// Daten eines anderen Busses nicht weiterverwenden.
+						() => (this.#vehicleOf === id ? this.raw.vehicle : undefined),
+					)
 				: undefined;
 			const route = this.#wantsNavi ? await this.#get<RawRoute>(address, "routelaneids").catch(() => undefined) : undefined;
 			if (generation === this.#generation) {
@@ -144,8 +156,7 @@ export class Telemetry {
 				if (this.#wantsBus) {
 					connection.bus = readBus(vehicle);
 					connection.controls = readControls(vehicle);
-					const player = this.raw.player as { CurrentVehicle?: unknown } | undefined;
-					this.#wings.apply(connection.controls, String(player?.CurrentVehicle));
+					this.#wings.apply(connection.controls, id);
 				}
 				if (this.#wantsNavi) connection.navi = this.#navigate(state, route, address);
 			}
