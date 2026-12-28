@@ -280,7 +280,7 @@ const WHEELCHAIR =
 
 /** Kurze Meldung, wenn der Bus keinen Schalter zum Zurücksetzen hat. */
 export function noResetTile(): string {
-	return frame(label(TILES.request) + name("Zurücksetzen geht in diesem Bus nicht") + line(START, END, COLOR.track, "0.1 13.61"));
+	return frame(label(TILES.request) + name("Nicht verfügbar") + line(START, END, COLOR.track, "0.1 13.61"));
 }
 
 /** Gestrichelt heißt wie bei den Bedientasten: Diese Taste kann hier nur anzeigen. */
