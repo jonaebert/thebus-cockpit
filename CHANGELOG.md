@@ -2,6 +2,11 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.2.2
+
+- Rollstuhlwunsch wird auch bei Bussen erkannt, die ihn über einen Schalter statt über eine Lampe melden
+- Die Diagnose enthält die Schalter für Rollstuhl, Rampe und Haltewunsch
+
 ## 0.2.1
 
 - Die Taste Ziel nennt die verbleibenden Haltestellen jetzt als „2 Halte“ statt „noch 2“

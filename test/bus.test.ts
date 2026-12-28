@@ -17,6 +17,12 @@ test("Haltewunsch: Rollstuhl geht vor, der Taster zum Zurücksetzen zählt nicht
 	assert.equal(request({ "LED Stop Brake": 1 }), undefined);
 });
 
+test("Rollstuhlwunsch über den Schalter bei Bussen ohne eigene Lampe", () => {
+	const bus = (State: string) => readBus({ AllLamps: { "DB Stop Request": 1 }, Buttons: [{ Name: "Wheelchair Request", State }] });
+	assert.equal(bus("Secondary")?.stopRequest, "wheelchair");
+	assert.equal(bus("Primary")?.stopRequest, "stop");
+});
+
 test("Haltewunsch an den Türen, Wahrheitswerte auch als Text", () => {
 	assert.equal(request({}, [{ StopRequest: "false" }, { StopRequest: "true" }]), "stop");
 	assert.equal(request({}, [{ StopRequest: "false" }]), "none");
@@ -31,7 +37,8 @@ test("Tempo und Limit", () => {
 test("Ohne Fahrzeugdaten gibt es keinen Bus", () => {
 	assert.equal(readBus(pickVehicle(undefined)), undefined);
 	assert.equal(readBus(pickVehicle({})), undefined);
-	assert.deepEqual(pickVehicle({ Speed: 1, Buttons: [] } as object), {
+	assert.deepEqual(pickVehicle({ Speed: 1, Buttons: [{ Name: "Horn" }, { Name: "WheelchairRamp" }, null] } as object), {
 		VehicleModel: undefined, Speed: 1, AllowedSpeed: undefined, Doors: undefined, AllLamps: undefined,
+		Buttons: [{ Name: "WheelchairRamp" }],
 	});
 });
