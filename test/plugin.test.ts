@@ -4,6 +4,9 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, type WebSocket } from "ws";
@@ -38,12 +41,22 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	};
 	await startGame();
 
+	// Stellvertreter für das Einstellungsfenster: legt die übergebene Adresse in einer Datei ab.
+	const fake = mkdtempSync(join(tmpdir(), "thebus-"));
+	t.after(() => rmSync(fake, { recursive: true }));
+	const fakePython = (script: string) => {
+		writeFileSync(join(fake, "python3"), `#!/bin/sh\n${script}\n`);
+		chmodSync(join(fake, "python3"), 0o755);
+	};
+	const windowUrl = join(fake, "url");
+	fakePython(`read url; echo "$url" >> "${windowUrl}"; echo offen; exec sleep 30`);
+
 	const deck = new WebSocketServer({ port: 0, host: "127.0.0.1" });
 	await once(deck, "listening");
 	const plugin = spawn(
 		"node",
 		["bin/plugin.js", "-port", String((deck.address() as AddressInfo).port), "-pluginUUID", "de.jonaebert.thebus.sdPlugin", "-registerEvent", "registerPlugin", "-info", "{}"],
-		{ cwd: FOLDER, stdio: "inherit" },
+		{ cwd: FOLDER, stdio: "inherit", env: { ...process.env, PATH: `${fake}:${process.env.PATH}` } },
 	);
 	t.after(() => {
 		plugin.kill();
@@ -136,14 +149,25 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	await shows("clock", renderTile("clock", driving));
 	// Ein doppelter Klick darf keine zweite oder unfertige Seite öffnen.
 	for (let i = 0; i < 2; i++) socket.send(JSON.stringify({ event: "showSettingsInterface" }));
-	const openLimit = Date.now() + 8000;
-	while (openedUrls.length < 2) {
-		assert.ok(Date.now() < openLimit, "Die Einstellungsseite wird nicht geöffnet");
-		await new Promise((r) => setTimeout(r, 20));
-	}
+	const until = async (done: () => boolean, message: string) => {
+		const end = Date.now() + 8000;
+		while (!done()) {
+			assert.ok(Date.now() < end, message);
+			await new Promise((r) => setTimeout(r, 20));
+		}
+	};
+	const windows = () => (existsSync(windowUrl) ? readFileSync(windowUrl, "utf8").trim().split("\n") : []);
+	await until(() => windows().length > 0 && windows().at(-1) !== "", "Das Einstellungsfenster wird nicht geöffnet");
+	await new Promise((r) => setTimeout(r, 300));
+	assert.equal(new Set(windows()).size, 1);
+	assert.deepEqual(openedUrls, [], "mit eigenem Fenster kein Browser");
+	fakePython("exit 1");
+	socket.send(JSON.stringify({ event: "showSettingsInterface" }));
+	await until(() => openedUrls.length > 0, "Ohne Fenster öffnet sich nicht der Browser");
 	const openedUrl = openedUrls[0]!;
-	assert.equal(openedUrls[1], openedUrl);
-	const post = (address: string) => fetch(`${openedUrl}address`, { method: "POST", body: JSON.stringify({ address }) });
+	assert.equal(openedUrl, windows()[0]);
+	const save = (request: object) => fetch(`${openedUrl}save`, { method: "POST", body: JSON.stringify(request) });
+	const post = (address: string) => save({ request: "saveAddress", address });
 	assert.match(await (await fetch(openedUrl)).text(), /Telemetrie-Adresse/);
 	const status = (await (await fetch(`${openedUrl}status`)).json()) as { connection: { trip: Trip }; raw: unknown };
 	assert.equal(status.connection.trip.delay, 135);
@@ -151,10 +175,19 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	assert.equal((await fetch(new URL("/status", openedUrl))).status, 404, "ohne geheimen Pfad kein Zugriff");
 	assert.deepEqual(await (await post("kaputt!")).json(), {});
 	assert.equal(saved, undefined);
+	assert.deepEqual(await (await save({ request: "saveDelayAt", delayAt: "irgendwann" })).json(), {});
+	assert.equal(saved, undefined);
+	send("willAppear", "delay");
+	await shows("delay", renderTile("delay", driving));
+	assert.deepEqual(await (await save({ request: "saveDelayAt", delayAt: "arrival" })).json(), { delayAt: "arrival" });
+	await until(() => images.get("delay") !== renderTile("delay", driving), "Die Taste wechselt nicht zur Ankunft");
+	assert.deepEqual(saved, { event: "setGlobalSettings", context: "de.jonaebert.thebus.sdPlugin", payload: { address: "", delayAt: "arrival" } });
+	await save({ request: "saveDelayAt", delayAt: "now" });
+	await shows("delay", renderTile("delay", driving));
 	const other = `127.0.0.1:${(otherGame.address() as AddressInfo).port}`;
 	assert.deepEqual(await (await post(other)).json(), { address: other });
 	await shows("clock", renderTile("clock", { online: true, clock: 78330 }));
-	assert.deepEqual(saved, { event: "setGlobalSettings", context: "de.jonaebert.thebus.sdPlugin", payload: { address: other } });
+	assert.deepEqual(saved, { event: "setGlobalSettings", context: "de.jonaebert.thebus.sdPlugin", payload: { address: other, delayAt: "now" } });
 
 	const ask = (payload: object) =>
 		socket.send(JSON.stringify({ event: "sendToPlugin", action: "de.jonaebert.thebus.clock", context: "clock", payload }));

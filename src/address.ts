@@ -3,9 +3,13 @@
 export const DEFAULT_ADDRESS = "127.0.0.1:37337";
 const DEFAULT_PORT = 37337;
 
+/** Verspätung unterwegs: im Moment oder voraussichtlich bei Ankunft am nächsten Halt. */
+export type DelayAt = "now" | "arrival";
+
 /** Für alle Tasten gemeinsam gespeicherte Einstellungen. */
 export interface GlobalSettings {
 	address?: string;
+	delayAt?: DelayAt;
 }
 
 /**

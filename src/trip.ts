@@ -39,6 +39,8 @@ export interface Snapshot {
 export interface Trip {
 	/** Sekunden gegenüber dem Fahrplan: positiv = zu spät, negativ = zu früh. */
 	delay?: number;
+	/** Unterwegs die voraussichtliche Verspätung bei Ankunft am nächsten Halt, sonst wie `delay`. */
+	delayAtArrival?: number;
 	/** Haltestelle, an der der Bus steht, sonst die nächste. */
 	stop: string;
 	atStop: boolean;
@@ -158,6 +160,41 @@ function parseStop(raw: RawStop): Stop {
 }
 
 /**
+ * Lernt, wie schnell der Bus der nächsten Haltestelle näher kommt. Gemessen wird Luftlinie gegen
+ * Spieluhr, Umwege, Ampeln und Verkehr stecken also schon im Ergebnis.
+ */
+class Pace {
+	/** Bisherige Abschnitte. Der Anfangswert entspricht 400 Metern mit rund 22 km/h. */
+	#metres = 400;
+	#seconds = 67;
+	#leg: { next: number; metres: number; clock: number } | undefined;
+	#gained = 0;
+	#elapsed = 0;
+
+	/** `next` ist `undefined`, solange der Bus an einer Haltestelle steht. */
+	update(next: number | undefined, metres: number, clock: number): void {
+		const leg = this.#leg;
+		const elapsed = leg ? timeBetween(leg.clock, clock) : 0;
+		if (leg && leg.next === next && Number.isFinite(metres) && elapsed >= this.#elapsed && elapsed < 1800) {
+			this.#elapsed = elapsed;
+			this.#gained = Math.max(0, leg.metres - metres);
+			return;
+		}
+		// Neuere Abschnitte zählen mehr. Kurze Reste, etwa nach einem Neustart, bleiben außen vor.
+		if (this.#gained > 100) {
+			this.#metres = this.#metres * 0.6 + this.#gained;
+			this.#seconds = this.#seconds * 0.6 + this.#elapsed;
+		}
+		this.#gained = this.#elapsed = 0;
+		this.#leg = next === undefined || !Number.isFinite(metres) ? undefined : { next, metres, clock };
+	}
+
+	secondsFor(metres: number): number {
+		return (Math.max(0, metres) * (this.#seconds + this.#elapsed)) / (this.#metres + this.#gained);
+	}
+}
+
+/**
  * Verfolgt eine Fahrt über mehrere Abfragen hinweg. Der Verlauf wird gebraucht, weil das Spiel
  * eine Haltestelle ohne Halt möglicherweise nicht sofort weiterschaltet, und um die Verspätung
  * an der Endstation bei der Ankunft festzuhalten.
@@ -169,6 +206,7 @@ export class TripTracker {
 	/** Haltestelle, in deren Nähe der Bus zuletzt war. */
 	#touched = -1;
 	#finalDelay: number | undefined;
+	#pace = new Pace();
 
 	update(snapshot: Snapshot): GameState {
 		if (String(snapshot.world?.IsInMainMenu).toLowerCase() === "true") {
@@ -231,8 +269,12 @@ export class TripTracker {
 		const before = metresTo(next);
 		const legProgress = Number.isFinite(behind + before) && behind + before > 0 ? behind / (behind + before) : 0;
 
+		const delay = clock === undefined ? undefined : this.#delay(stops, here, next, legProgress, clock);
+		if (clock !== undefined) this.#pace.update(here === undefined ? next : undefined, before, clock);
+
 		return {
-			delay: clock === undefined ? undefined : this.#delay(stops, here, next, legProgress, clock),
+			delay,
+			delayAtArrival: here === undefined ? this.#delayAtArrival(stops[next]!, before, delay, clock) : delay,
 			stop: stop.name,
 			atStop: here !== undefined,
 			departure: stop.departure,
@@ -243,6 +285,12 @@ export class TripTracker {
 			stopsLeft: here === undefined ? last - next + 1 : last - here,
 			stopsTotal: stops.length,
 		};
+	}
+
+	/** Verspätung, mit der der Bus beim bisherigen Tempo die nächste Haltestelle erreicht. */
+	#delayAtArrival(stop: Stop, metres: number, delay: number | undefined, clock: number | undefined): number | undefined {
+		if (stop.arrival === undefined || clock === undefined || !Number.isFinite(metres)) return delay;
+		return Math.round(timeBetween(stop.arrival, clock) + this.#pace.secondsFor(metres - ARRIVED_WITHIN)) + 0;
 	}
 
 	#delay(stops: Stop[], here: number | undefined, next: number, progress: number, clock: number): number | undefined {

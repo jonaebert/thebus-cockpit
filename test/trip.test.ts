@@ -132,6 +132,42 @@ describe("Datenformat neuerer Spielversionen", () => {
 	});
 });
 
+describe("Voraussichtliche Verspätung am nächsten Halt", () => {
+	/** Fährt mit gleichmäßigem Tempo vom Markt zur Brücke, rund 1.112 Meter. Ankunft laut Fahrplan 08:05. */
+	const drive = (start: string, seconds: number, pause = 0) => {
+		const tracker = new TripTracker();
+		const from = parseTime(start)!;
+		const values: { now: number; arrival: number; atStop: boolean }[] = [];
+		for (let t = 0; t <= seconds + pause; t += 1) {
+			const driven = t < seconds / 2 ? t : Math.max(seconds / 2, t - pause);
+			const time = new Date((from + t) * 1000).toISOString().slice(11, 19);
+			const trip = at(tracker, time, 52.51 + (0.01 * driven) / seconds, { NextStopIndex: 2, LastStopReachedIndex: 1 }).trip!;
+			values.push({ now: trip.delay!, arrival: trip.delayAtArrival!, atStop: trip.atStop });
+		}
+		return values;
+	};
+
+	test("bleibt stabil, während die momentane Verspätung schrumpft", () => {
+		// Abfahrt 60 Sekunden zu spät, Fahrzeit 75 statt 120 Sekunden: Ankunft 15 Sekunden zu spät.
+		const way = drive("08:04:00", 75).filter((v) => !v.atStop);
+		assert.ok(way[2]!.now - way.at(-1)!.now > 25);
+		const second = way.slice(way.length / 2).map((v) => v.arrival);
+		assert.ok(Math.max(...second) - Math.min(...second) <= 35, `${second}`);
+		assert.ok(Math.abs(second.at(-1)! - 15) <= 5, `${second}`);
+	});
+	test("wächst beim Warten vor einer Ampel", () => {
+		const way = drive("08:04:00", 75, 60);
+		assert.ok(way[95]!.arrival - way[40]!.arrival >= 50);
+	});
+	test("am Halt gilt die Verspätung bei der Abfahrt", () => {
+		const trip = at(new TripTracker(), "08:04:10", 52.51).trip!;
+		assert.deepEqual([trip.delay, trip.delayAtArrival], [70, 70]);
+	});
+	test("ohne Position gibt es keine Vorhersage", () => {
+		assert.equal(at(new TripTracker(), "08:01:00", undefined).trip!.delayAtArrival, undefined);
+	});
+});
+
 test("Aufzeichnung aus dem Spiel: Hamburg, am Halt Hellbrookstraße", () => {
 	const stop = (StopName: string, minute: number, X: number, Y: number) => {
 		const time = `2026.12.28-14.${minute}.00`;

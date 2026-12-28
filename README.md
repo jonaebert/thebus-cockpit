@@ -10,15 +10,20 @@ Zeigt den Fahrplan aus [The Bus](https://store.steampowered.com/app/491540/The_B
 |---|---|---|
 | **Verspätung** | Abweichung vom Fahrplan. **Plus heißt zu spät**, Minus zu früh. | Mitte ist pünktlich, der Rand sind fünf Minuten oder mehr |
 | **Nächster Halt** | Nächste Haltestelle, beim Halten die aktuelle | Weg zwischen letzter und nächster Haltestelle |
-| **Abfahrt** | Planmäßige Abfahrt mit Countdown, rot bei Überziehung | Füllt sich in den letzten fünf Minuten |
+| **Abfahrt** | Planmäßige Abfahrt mit Countdown, bei Überziehung rot die Verspätung | Füllt sich in den letzten fünf Minuten |
 | **Spielzeit** | Uhrzeit im Spiel | Sekunden der laufenden Minute |
 | **Ziel** | Endstation und Zahl der verbleibenden Halte | Fortschritt der ganzen Fahrt |
 
 Bei **Verspätung** kannst du einstellen, ab welcher Abweichung der Bus nicht mehr als pünktlich gilt und ob Sekunden angezeigt werden.
 
+**Verspätung unterwegs:** In den zentralen Einstellungen wählst du, was die Tasten Verspätung und Abfahrt zwischen zwei Halten zeigen:
+
+- **Verspätung in diesem Moment** (Voreinstellung): Abweichung vom Fahrplan an der aktuellen Stelle. Fährst du schneller als geplant, schrumpft sie bis zum Halt.
+- **Voraussichtliche Verspätung am nächsten Halt:** Das Plugin lernt dein Tempo und rechnet daraus aus, wie spät oder früh du ankommst.
+
 **Telemetrie-Adresse:** Voreingestellt ist `127.0.0.1:37337`, also das Spiel auf demselben Rechner. Läuft The Bus auf einem anderen Rechner, öffne die zentralen Einstellungen und trag dort dessen Adresse ein, zum Beispiel `192.168.1.20`. Ohne Portangabe gilt `37337`. Die Adresse gilt für alle Tasten. Ein leeres Feld stellt den Standard wieder her.
 
-**Zentrale Einstellungen öffnen:** Klicke eine beliebige The-Bus-Taste an und dann auf **Zentrale Einstellungen öffnen**. Die Seite erscheint innerhalb von OpenDeck. Über das Zahnrad unter **Plugins** öffnet sich dieselbe Seite im Browser, weil OpenDeck dort kein eigenes Fenster anbietet.
+**Zentrale Einstellungen öffnen:** Klicke eine beliebige The-Bus-Taste an und dann auf **Zentrale Einstellungen öffnen**. Die Seite erscheint innerhalb von OpenDeck. Über das Zahnrad unter **Plugins** öffnet sich dieselbe Seite in einem eigenen Fenster. Fehlen dafür Python 3 oder WebKitGTK, erscheint sie im Browser.
 
 ## Installieren
 
@@ -38,7 +43,7 @@ Die zentralen Einstellungen zeigen live, was das Spiel meldet, und kopieren die 
 
 ## So entsteht die Verspätung
 
-The Bus liefert keine fertige Verspätung, nur Fahrplanzeiten, Spieluhr und Position. An einer Haltestelle vergleicht das Plugin die Spieluhr mit der planmäßigen Abfahrt. Unterwegs verteilt es die Fahrzeit nach Luftlinie auf die Strecke zwischen zwei Halten. Dort ist der Wert also eine Schätzung, die bei Umwegen etwas schwanken kann.
+The Bus liefert keine fertige Verspätung, nur Fahrplanzeiten, Spieluhr und Position. An einer Haltestelle vergleicht das Plugin die Spieluhr mit der planmäßigen Abfahrt. Unterwegs verteilt es die Fahrzeit nach Luftlinie auf die Strecke zwischen zwei Halten. Dort ist der Wert also eine Schätzung, die bei Umwegen etwas schwanken kann. Die Vorhersage für den nächsten Halt teilt die restliche Luftlinie durch das Tempo der letzten Abschnitte.
 
 ## Stand der Tests
 
@@ -62,7 +67,7 @@ npm run preview  # erneuert docs/vorschau.png
 | `src/tiles.ts` | Gestaltung der Tasten |
 | `src/address.ts` | Prüfung der Telemetrie-Adresse |
 | `plugin/inspector/` | Einstellungen der Tasten |
-| `src/settings-page.ts`, `plugin/settings/` | Zentrale Einstellungen mit Diagnose |
+| `src/settings-page.ts`, `src/settings-window.ts`, `plugin/settings/` | Zentrale Einstellungen mit Diagnose |
 | `src/text.ts` | Textsatz mit eingebetteter Schrift |
 | `src/main.ts` | Verbindung zu OpenDeck |
 

@@ -11,6 +11,18 @@ test("Plus heißt zu spät, Minus zu früh", () => {
 	assert.equal(formatDelay(-30, "minutes"), "0");
 });
 
+test("Abfahrt und Verspätung nennen bei Überziehung denselben Wert", () => {
+	const trip = {
+		stop: "A", atStop: false, legProgress: 0.5, destination: "B", stopsLeft: 1, stopsTotal: 2,
+		departure: 28920, untilDeparture: -20, delay: 80, delayAtArrival: 65,
+	};
+	const departure = (delay: number, delayAt: "now" | "arrival") =>
+		renderTile("departure", { online: true, clock: 28940, trip: { ...trip, delay } }, {}, delayAt);
+	const sameAs = (delay: number) => renderTile("departure", { online: true, clock: 28940, trip: { ...trip, untilDeparture: -delay, delay } });
+	assert.equal(departure(80, "now"), sameAs(80));
+	assert.equal(departure(80, "arrival"), sameAs(65));
+});
+
 test("Uhrzeit", () => assert.equal(formatClock(65 * 60 + 59), "01:05"));
 
 test("Haltestellennamen passen vollständig auf die Taste", () => {

@@ -2,6 +2,7 @@
 import { WebSocket } from "ws";
 import { DEFAULT_ADDRESS, parseAddress, type GlobalSettings } from "./address.ts";
 import { SettingsPage } from "./settings-page.ts";
+import { openWindow } from "./settings-window.ts";
 import { Telemetry } from "./telemetry.ts";
 import { renderTile, TILES, type TileKind, type TileSettings } from "./tiles.ts";
 
@@ -18,7 +19,7 @@ interface DeckEvent {
 	event: string;
 	action?: string;
 	context?: string;
-	payload?: { settings?: TileSettings & GlobalSettings; id?: number; request?: string; address?: unknown };
+	payload?: { settings?: TileSettings & GlobalSettings; id?: number; request?: string; address?: unknown; delayAt?: unknown };
 }
 
 function argument(name: string): string {
@@ -37,18 +38,28 @@ const telemetry = new Telemetry(DEFAULT_ADDRESS, () => keys.forEach((key, contex
 
 const updateActivity = () => telemetry.setActive(keys.size > 0 || settingsPage.isOpen);
 const settingsPage = new SettingsPage(telemetry, {
-	saveAddress(address) {
+	settings: () => globalSettings,
+	save(changes) {
 		// OpenDeck meldet eigene Änderungen nicht zurück, daher hier gleich übernehmen.
-		telemetry.setAddress(address);
-		const settings: GlobalSettings = { ...globalSettings, address: address === DEFAULT_ADDRESS ? "" : address };
-		globalSettings = settings;
-		socket.send(JSON.stringify({ event: "setGlobalSettings", context: argument("-pluginUUID"), payload: settings }));
+		applySettings({ ...globalSettings, ...changes });
+		socket.send(JSON.stringify({ event: "setGlobalSettings", context: argument("-pluginUUID"), payload: globalSettings }));
 	},
 	onOpenChange: updateActivity,
 });
 
+function applySettings(settings: GlobalSettings): void {
+	globalSettings = settings;
+	telemetry.setAddress(parseAddress(settings.address) ?? DEFAULT_ADDRESS);
+	keys.forEach((key, context) => draw(context, key));
+}
+
+async function showSettings(): Promise<void> {
+	const url = await settingsPage.open();
+	if (!(await openWindow(url))) socket.send(JSON.stringify({ event: "openUrl", payload: { url } }));
+}
+
 function draw(context: string, key: Key): void {
-	const svg = renderTile(key.kind, telemetry.current, key.settings);
+	const svg = renderTile(key.kind, telemetry.current, key.settings, globalSettings.delayAt);
 	if (svg === key.shown || socket.readyState !== WebSocket.OPEN) return;
 	key.shown = svg;
 	const image = `data:image/svg+xml,${encodeURIComponent(svg)}`;
@@ -58,14 +69,11 @@ function draw(context: string, key: Key): void {
 function handle(message: DeckEvent): void {
 	const { event, context, action = "" } = message;
 	if (event === "didReceiveGlobalSettings") {
-		globalSettings = (message.payload?.settings ?? {}) as GlobalSettings;
-		telemetry.setAddress(parseAddress(globalSettings.address) ?? DEFAULT_ADDRESS);
-		return;
+		return applySettings((message.payload?.settings ?? {}) as GlobalSettings);
 	}
 	if (event === "showSettingsInterface") {
-		// Kommt vom Zahnrad in der Plugin-Verwaltung von OpenDeck. Dort ist nur der Browser möglich.
-		void settingsPage.open().then((url) => socket.send(JSON.stringify({ event: "openUrl", payload: { url } })));
-		return;
+		// Kommt vom Zahnrad in der Plugin-Verwaltung von OpenDeck.
+		return void showSettings().catch((error) => console.error("Einstellungen lassen sich nicht öffnen:", error));
 	}
 	if (!context) return;
 	if (event === "sendToPlugin") {

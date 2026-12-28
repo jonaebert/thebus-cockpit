@@ -1,5 +1,6 @@
 // Gestaltung der Tasten. Jede Taste hat oben eine Beschriftung, in der Mitte den Wert und
 // unten eine „Strecke“, die denselben Wert als Position zeigt.
+import type { DelayAt } from "./address.ts";
 import type { Connection } from "./telemetry.ts";
 import { drawText, fitBlock, fitLine, measure } from "./text.ts";
 import type { Trip } from "./trip.ts";
@@ -146,7 +147,9 @@ function departureTile(trip: Trip): string {
 	if (trip.departure === undefined) return idle("departure", "Keine Daten");
 	const left = trip.untilDeparture;
 	const overdue = left !== undefined && left < 0;
-	const extra = left === undefined || Math.abs(left) >= 6000 ? "" : overdue ? `+${formatSpan(left)}` : formatSpan(left);
+	// Bei Überziehung steht hier derselbe Wert wie auf der Taste „Verspätung“.
+	const late = overdue ? (trip.delay ?? -left) : 0;
+	const extra = left === undefined || Math.max(left, late) >= 6000 ? "" : overdue ? formatDelay(late) : (left < 600 ? "in " : "") + formatSpan(left);
 	const fill = overdue ? COLOR.late : COLOR.route;
 	// Die Strecke läuft in den letzten fünf Minuten vor der Abfahrt voll.
 	const x = at(left === undefined ? 0 : 1 - left / 300);
@@ -179,11 +182,12 @@ function destinationTile(trip: Trip): string {
 	);
 }
 
-export function renderTile(kind: TileKind, connection: Connection, settings: TileSettings = {}): string {
+export function renderTile(kind: TileKind, connection: Connection, settings: TileSettings = {}, delayAt: DelayAt = "now"): string {
 	if (!connection.online) return idle(kind, "Spiel nicht verbunden");
 	if (kind === "clock") return connection.clock === undefined ? idle(kind, "Keine Daten") : clockTile(connection.clock);
-	const { trip } = connection;
-	if (!trip) return idle(kind, "Keine Fahrt");
+	if (!connection.trip) return idle(kind, "Keine Fahrt");
+	const { delay, delayAtArrival } = connection.trip;
+	const trip = { ...connection.trip, delay: delayAt === "arrival" ? delayAtArrival : delay };
 	switch (kind) {
 		case "delay":
 			return delayTile(trip, settings);

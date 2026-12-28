@@ -44,7 +44,7 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, _info, actionI
 	// Die Einstellungsseite greift über window.opener auf diese Funktionen zu.
 	window.theBusSettings = {
 		status: () => ask({ request: "status" }),
-		saveAddress: (address) => ask({ request: "saveAddress", address }),
+		save: ask,
 	};
 	// OpenDeck zeigt das neue Fenster groß innerhalb der eigenen Oberfläche an.
 	document.querySelector("#open-settings").addEventListener("click", () => window.open("../settings/settings.html"));

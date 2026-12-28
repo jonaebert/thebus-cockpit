@@ -11,15 +11,22 @@
 			h2 { font-size: 18px; margin: 40px 0 12px; padding-top: 24px; border-top: 1px solid #2b3240; }
 			label { display: block; margin-bottom: 6px; }
 			form { display: flex; gap: 8px; }
-			input, button { font: inherit; border-radius: 8px; padding: 9px 12px; }
-			input { flex: 1; min-width: 0; color: inherit; background: #1c212c; border: 1px solid #39414f; }
+			input, select, button { font: inherit; border-radius: 8px; padding: 9px 12px; }
+			input { flex: 1; min-width: 0; }
+			input, select { color: inherit; background: #1c212c; border: 1px solid #39414f; }
+			/* GTK zeichnet Auswahlfelder sonst grau. Der Pfeil besteht aus zwei Verläufen. */
+			select {
+				appearance: none; width: 100%; padding-right: 40px;
+				background: linear-gradient(45deg, transparent 50%, #a9b3c4 50%) right 19px center / 6px 6px no-repeat,
+					linear-gradient(-45deg, transparent 50%, #a9b3c4 50%) right 13px center / 6px 6px no-repeat, #1c212c;
+			}
 			input::placeholder { color: #7d889a; }
 			input[aria-invalid="true"] { border-color: #ff7463; }
 			button { color: #12151c; background: #ffcf33; border: 1px solid #ffcf33; font-weight: 600; cursor: pointer; }
 			button.quiet { color: #e8ecf3; background: none; border-color: #39414f; font-weight: 400; }
-			:is(input, button):focus-visible { outline: 2px solid #ffcf33; outline-offset: 2px; }
+			:is(input, select, button):focus-visible { outline: 2px solid #ffcf33; outline-offset: 2px; }
 			p { color: #a9b3c4; margin: 8px 0; }
-			#message { min-height: 1.5em; }
+			#message, #delay-message { min-height: 1.5em; }
 			.bad { color: #ff7463; }
 			.good { color: #4fdd9b; }
 			dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 24px; margin: 0 0 20px; }
@@ -37,13 +44,23 @@
 		<p id="message" role="status"></p>
 		<p>Gilt für alle Tasten. Leer lassen, wenn The Bus auf diesem Rechner läuft. Für einen anderen Rechner zum Beispiel 192.168.1.20 eintragen.</p>
 
+		<h2>Verspätung unterwegs</h2>
+		<label for="delay-at">Die Tasten Verspätung und Abfahrt zeigen</label>
+		<select id="delay-at">
+			<option value="now">Verspätung in diesem Moment</option>
+			<option value="arrival">Voraussichtliche Verspätung am nächsten Halt</option>
+		</select>
+		<p id="delay-message" role="status"></p>
+		<p>„In diesem Moment“ vergleicht mit dem Fahrplan. Fährst du schneller als geplant, schrumpft der Wert bis zum Halt. „Am nächsten Halt“ rechnet mit deinem bisherigen Tempo aus, wann du ankommst.</p>
+
 		<h2>Was das Spiel gerade meldet</h2>
 		<dl>
 			<dt>Verbindung</dt><dd id="online">Wird geprüft …</dd>
 			<dt>Spielzeit</dt><dd id="clock">–</dd>
 			<dt>Haltestelle</dt><dd id="stop">–</dd>
 			<dt>Abfahrt</dt><dd id="departure">–</dd>
-			<dt>Verspätung</dt><dd id="delay">–</dd>
+			<dt>Verspätung jetzt</dt><dd id="delay">–</dd>
+			<dt>Am nächsten Halt</dt><dd id="delay-arrival">–</dd>
 			<dt>Ziel</dt><dd id="destination">–</dd>
 		</dl>
 		<button class="quiet" id="copy" type="button">Diagnose kopieren</button>
@@ -54,15 +71,15 @@
 			const input = $("address");
 			let status;
 
-			// In OpenDeck läuft die Verbindung über das Fenster der Taste, im Browser direkt zum Plugin.
+			// In OpenDeck läuft die Verbindung über das Fenster der Taste, im eigenen Fenster direkt zum Plugin.
 			const viaBrowser = {
 				async status() {
 					const response = await fetch("status");
 					if (!response.ok) throw new Error();
 					return response.json();
 				},
-				async saveAddress(address) {
-					const response = await fetch("address", { method: "POST", body: JSON.stringify({ address }) });
+				async save(request) {
+					const response = await fetch("save", { method: "POST", body: JSON.stringify(request) });
 					if (!response.ok) throw new Error();
 					return response.json();
 				},
@@ -94,6 +111,7 @@
 					const first = !status;
 					status = await plugin.status();
 					if (first) {
+						$("delay-at").value = status.delayAt;
 						input.placeholder = status.defaultAddress;
 						if (!input.value && status.address !== status.defaultAddress) input.value = status.address;
 					}
@@ -105,6 +123,7 @@
 					$("stop").textContent = trip ? `${trip.stop}${trip.atStop ? " (am Halt)" : ""}` : none;
 					$("departure").textContent = trip ? clock(trip.departure) : none;
 					$("delay").textContent = trip ? delay(trip.delay) : none;
+					$("delay-arrival").textContent = trip ? delay(trip.delayAtArrival) : none;
 					$("destination").textContent = trip ? `${trip.destination} (noch ${trip.stopsLeft})` : none;
 				} catch {
 					$("online").textContent = "Das Plugin antwortet nicht. Schließe diese Seite und öffne sie in OpenDeck neu.";
@@ -117,13 +136,26 @@
 				event.preventDefault();
 				try {
 					const entered = input.value;
-					const { address } = await plugin.saveAddress(entered);
+					const { address } = await plugin.save({ request: "saveAddress", address: entered });
 					if (!address) return message("Diese Adresse ist ungültig und wurde nicht gespeichert.", "bad");
 					// Wer beim Speichern schon weitertippt, behält seine Eingabe.
 					if (input.value === entered) input.value = address === input.placeholder ? "" : address;
 					message(`Gespeichert: ${address}`, "good");
 				} catch {
 					message("Speichern hat nicht geklappt. Öffne die Seite in OpenDeck neu.", "bad");
+				}
+			});
+
+			$("delay-at").addEventListener("change", async () => {
+				const field = $("delay-message");
+				try {
+					const { delayAt } = await plugin.save({ request: "saveDelayAt", delayAt: $("delay-at").value });
+					if (!delayAt) throw new Error();
+					field.textContent = "Gespeichert";
+					field.className = "good";
+				} catch {
+					field.textContent = "Speichern hat nicht geklappt. Öffne die Seite in OpenDeck neu.";
+					field.className = "bad";
 				}
 			});
 

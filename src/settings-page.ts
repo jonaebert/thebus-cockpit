@@ -1,13 +1,12 @@
 // Zentrale Einstellungsseite. Aus den Tasteneinstellungen erscheint sie innerhalb von OpenDeck und
-// fragt über ask(). Beim Zahnrad der Plugin-Verwaltung bietet OpenDeck kein Fenster an, deshalb
-// liefert das Plugin sie dann für den Browser aus: nur auf diesem Rechner, nur auf Anforderung und
-// mit geheimem Pfad.
+// fragt über ask(). Für das Zahnrad der Plugin-Verwaltung liefert das Plugin sie für ein eigenes
+// Fenster aus: nur auf diesem Rechner, nur auf Anforderung und mit geheimem Pfad.
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
-import { DEFAULT_ADDRESS, parseAddress } from "./address.ts";
+import { DEFAULT_ADDRESS, parseAddress, type GlobalSettings } from "./address.ts";
 import type { Telemetry } from "./telemetry.ts";
 
 /** Ohne Anfrage der Seite wird sie nach dieser Zeit geschlossen. Tabs im Hintergrund melden sich nur jede Minute. */
@@ -16,7 +15,8 @@ const MAX_BODY = 1000;
 const FILE = join(dirname(process.argv[1] ?? "."), "../settings/settings.html");
 
 interface Hooks {
-	saveAddress(address: string): void;
+	settings(): GlobalSettings;
+	save(changes: GlobalSettings): void;
 	onOpenChange(): void;
 }
 
@@ -38,19 +38,26 @@ export class SettingsPage {
 		return this.#server !== undefined;
 	}
 
-	/** Beantwortet Fragen der Seite. Eine ungültige Adresse ergibt `{}`. */
-	ask(question: { request?: string; address?: unknown }): object {
+	/** Beantwortet Fragen der Seite. Ungültige Eingaben ergeben `{}`. */
+	ask(question: { request?: string; address?: unknown; delayAt?: unknown }): object {
 		if (question.request === "status") {
 			return {
 				address: this.#telemetry.address,
 				defaultAddress: DEFAULT_ADDRESS,
+				delayAt: this.#hooks.settings().delayAt ?? "now",
 				connection: this.#telemetry.current,
 				raw: this.#telemetry.raw,
 			};
 		}
+		if (question.request === "saveDelayAt") {
+			const { delayAt } = question;
+			if (delayAt !== "now" && delayAt !== "arrival") return {};
+			this.#hooks.save({ delayAt });
+			return { delayAt };
+		}
 		const address = question.request === "saveAddress" ? parseAddress(question.address) : undefined;
 		if (address === undefined) return {};
-		this.#hooks.saveAddress(address);
+		this.#hooks.save({ address: address === DEFAULT_ADDRESS ? "" : address });
 		return { address };
 	}
 
@@ -111,14 +118,13 @@ export class SettingsPage {
 			response.end(readFileSync(FILE));
 		} else if (route === "GET status") {
 			this.#json(response, 200, this.ask({ request: "status" }));
-		} else if (route === "POST address") {
+		} else if (route === "POST save") {
 			let body = "";
 			for await (const chunk of request) {
 				body += chunk;
 				if (body.length > MAX_BODY) return this.#json(response, 413, {});
 			}
-			const { address } = JSON.parse(body) as { address?: unknown };
-			this.#json(response, 200, this.ask({ request: "saveAddress", address }));
+			this.#json(response, 200, this.ask(JSON.parse(body) as object));
 		} else response.writeHead(404).end();
 	}
 
