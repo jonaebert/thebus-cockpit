@@ -425,7 +425,7 @@ function controlTile(kind: ControlKind, controls: Controls, settings: TileSettin
 	const word = kind === "door" && control.on !== undefined ? (on ? "offen" : "zu") : "";
 	return frame(
 		(word ? header(title, word, fill) : label(title, on ? color : COLOR.label)) +
-			symbol(lit, fill, control.locked, control.wings, modeOf(kind, settings)) +
+			symbol(lit, fill, control.locked, control.wings, control.direction ?? modeOf(kind, settings)) +
 			line(START, END, on ? color : COLOR.track, control.events.length ? "" : "0.1 13.61"),
 	);
 }

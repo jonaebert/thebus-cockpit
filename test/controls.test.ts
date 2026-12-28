@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pickVehicle } from "../src/bus.ts";
-import { readControls, select, WingMemory, type Wing } from "../src/controls.ts";
+import { RampMemory, readControls, select, WingMemory, type Wing } from "../src/controls.ts";
 
 const button = (Name: string, State: string, ...Actions: string[]) => ({ Name, State, Actions });
 const door = (Name: string, Open = "false") => ({ Name, Open });
@@ -229,4 +229,18 @@ test("MAN schaltet das Licht in Stufen und in beiden Decks", () => {
 
 test("Haltewunsch zurücksetzen, wo der Bus es anbietet", () => {
 	assert.deepEqual(read({ Buttons: [button("Reset Stop Request", "false", "ResetStopRequest")] }).reset, { events: ["ResetStopRequest"], hold: true });
+});
+
+test("Eine Rampentaste wechselt die Richtung und vergisst sie beim Buswechsel", () => {
+	const memory = new RampMemory();
+	const next = (vehicle: string) => {
+		const controls = read({ Buttons: [button("WheelchairRamp", "Primary", "ElectricRampIn", "ElectricRampOut", "None")] });
+		memory.apply(controls, vehicle);
+		return select(controls, "ramp")!;
+	};
+	assert.deepEqual(next("a").events, ["ElectricRampOut"]);
+	memory.moved("ElectricRampOut");
+	assert.deepEqual(next("a").events, ["ElectricRampIn"]);
+	assert.equal(next("a").title, "Rampe ein");
+	assert.deepEqual(next("b").events, ["ElectricRampOut"]);
 });

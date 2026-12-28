@@ -243,6 +243,20 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	send("willDisappear", "kneel");
 	await pressed(12);
 	assert.deepEqual(commands.slice(10), kneel);
+	// Die Rampentaste fährt beim nächsten Druck in die andere Richtung.
+	vehicle.Buttons = [{ Name: "WheelchairRamp", State: "Primary", Actions: ["ElectricRampIn", "ElectricRampOut", "None"] }];
+	const ramp = ["ElectricRampOut", "ElectricRampIn"].flatMap((event) =>
+		["sendeventpress", "sendeventrelease"].map((call) => `/vehicles/BP_Bus_C_1/${call}?event=${event}`),
+	);
+	for (const call of ramp) answers[call] = "Success";
+	send("willAppear", "ramp");
+	for (const count of [14, 16]) {
+		send("keyDown", "ramp");
+		send("keyUp", "ramp");
+		await pressed(count);
+	}
+	assert.deepEqual(commands.slice(12), ramp);
+	send("willDisappear", "ramp");
 	send("willDisappear", "door");
 	send("willDisappear", "parkbrake");
 	send("willDisappear", "warning");
@@ -347,7 +361,7 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 		status = (await (await fetch(`${openedUrl}status`)).json()) as Status;
 	}
 	assert.equal(status.connection.trip.delay, 135);
-	const lastAction = { control: "kneel", events: ["KneelDown"], answers: Array(2).fill('200 "Success"') };
+	const lastAction = { control: "ramp", events: ["ElectricRampIn"], answers: Array(2).fill('200 "Success"') };
 	const { vehicle: _, ...rest } = status.raw;
 	assert.deepEqual(rest, { world: answers["/world"], player: answers["/player"], mission: answers["/mission"], lastAction });
 	assert.equal((await fetch(new URL("/status", openedUrl))).status, 404, "ohne geheimen Pfad kein Zugriff");

@@ -2,6 +2,10 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.11.0
+
+- Eine Rampentaste fährt abwechselnd aus und ein. „Nur ausfahren“ und „Nur einfahren“ lassen sich an der Taste wählen.
+
 ## 0.10.0
 
 - Neue Tasten: Kneeling (absenken, anheben, Automatik), Rampe, Innenlicht (ein/aus, gedimmt, hell) und Fahrerlicht.

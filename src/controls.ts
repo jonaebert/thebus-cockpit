@@ -8,7 +8,7 @@ export type ControlKind = (typeof CONTROLS)[number];
 /** Tasten mit wählbarer Funktion. Die erste gilt, solange nichts gewählt ist. */
 export const VARIANTS = {
 	kneel: ["down", "up", "auto"],
-	ramp: ["out", "in"],
+	ramp: ["toggle", "out", "in"],
 	light: ["toggle", "dim", "bright"],
 } as const;
 type Variants = { -readonly [K in keyof typeof VARIANTS]?: Partial<Record<(typeof VARIANTS)[K][number], Control>> };
@@ -34,6 +34,8 @@ export function variant<K extends keyof typeof VARIANTS>(kind: K, choice: Choice
 export interface Control {
 	/** Wie ein Taster im Bus: gedrückt, solange die Taste gedrückt ist. */
 	hold?: boolean;
+	/** Was der nächste Druck auf die Rampentaste bewirkt. */
+	direction?: "out" | "in";
 	/** Beschriftung, wenn die Funktion in diesem Bus anders wirkt als üblich. */
 	title?: string;
 	/** Fehlt, wenn der Bus den Zustand nicht meldet. */
@@ -127,6 +129,33 @@ function lit(raw: RawVehicle, names: RegExp, above = 0): boolean | undefined {
 	return found.length ? found.some(([, value]) => (number(value) ?? Number(isOn(value))) > above) : undefined;
 }
 
+const rampStep = (out: boolean): Control => ({
+	events: [out ? "ElectricRampOut" : "ElectricRampIn"],
+	hold: true,
+	direction: out ? "out" : "in",
+	title: out ? "Rampe aus" : "Rampe ein",
+});
+
+/**
+ * Die Busse melden nicht belegbar, ob die Rampe draußen ist. Damit eine Taste beide Richtungen
+ * kann, merkt sich das Plugin, was es zuletzt geschickt hat.
+ */
+export class RampMemory {
+	#vehicle: string | undefined;
+	#out = false;
+
+	apply(controls: Controls | undefined, vehicle: string): void {
+		if (vehicle !== this.#vehicle) this.#out = false;
+		this.#vehicle = vehicle;
+		if (controls?.ramp?.toggle) controls.ramp.toggle = rampStep(!this.#out);
+	}
+
+	/** Eine Rampentaste wurde betätigt. */
+	moved(event: string): void {
+		this.#out = event === "ElectricRampOut";
+	}
+}
+
 /** Kneeling, Rampe und Licht. Die Aktionsnamen stammen aus Aufzeichnungen von fünf Bussen. */
 function readComfort(raw: RawVehicle, buttons: Button[], actions: Set<string>, controls: Controls): void {
 	const held = (events: string[], on?: boolean, title?: string): Control => ({
@@ -150,7 +179,9 @@ function readComfort(raw: RawVehicle, buttons: Button[], actions: Set<string>, c
 	});
 	if (kneel) controls.kneel = kneel;
 
-	const ramp = group({ out: single("ElectricRampOut"), in: single("ElectricRampIn") });
+	const out = single("ElectricRampOut");
+	const back = single("ElectricRampIn");
+	const ramp = group({ toggle: out && back ? rampStep(true) : undefined, out, in: back });
 	if (ramp) controls.ramp = ramp;
 
 	const lamps = lit(raw, /^(interiorlights(dimmed|bright)?|passengerlights(left|right)?|lightinterior(lower|upper)deck|interior(front|rear))$/);
