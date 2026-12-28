@@ -34,7 +34,7 @@ Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein St
 | **Türfreigabe** | schaltet die Freigabe um | die Freigabe an ist. Steht eine Tür ohne eigene Taste noch offen, zeigt die Taste das gelb an |
 | **Feststellbremse** | zieht an oder löst | die Bremse angezogen ist |
 | **Haltestellenbremse** | schaltet die Bremse um | die Bremse hält |
-| **Blinker links / rechts** | schaltet den Blinker, erneut gedrückt wieder aus | der Blinker an ist (die Taste blinkt) |
+| **Blinker links / rechts** | schaltet den Blinker, erneut gedrückt wieder aus | der Blinker an ist (die Taste blinkt, abschaltbar unter „Animationen reduzieren“) |
 | **Warnblinker** | schaltet um | der Warnblinker an ist (die Taste blinkt) |
 
 Jeder Bus benennt seine Schalter anders, deshalb richtet sich das Plugin nach dem Bus, den du gerade fährst. **„Nicht in diesem Bus“** heißt, er hat die Funktion nicht. Ein **gestrichelter Strich** unten heißt, die Taste kann in diesem Bus nur anzeigen. Getestet ist die Bedienung vor allem mit Solaris Urbino 18 und MAN Lion's City DD, und noch nicht jede Taste in jedem Bus. Manche Busse verriegeln selbst: Im MAN öffnet Tür 1 nur bei laufendem Motor und mit Türfreigabe oder Haltestellenbremse. Fehlt beides, meldet die Taste beim Drücken „Erst Freigabe oder Haltebremse“.

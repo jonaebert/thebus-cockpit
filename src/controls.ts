@@ -8,6 +8,8 @@ export type ControlKind = (typeof CONTROLS)[number];
 export interface Control {
 	/** Fehlt, wenn der Bus den Zustand nicht meldet. */
 	on?: boolean;
+	/** Dunkelphase beim Blinken: Das Zeichen ist aus, die Funktion bleibt an. */
+	dim?: boolean;
 	/** Aktionen für einen Tastendruck, nacheinander. Leer: Die Taste kann nur anzeigen. */
 	events: string[];
 	/** Gesperrte Flügel der vorderen Tür. Fehlt, wenn keiner gesperrt ist oder der Bus es nicht meldet. */

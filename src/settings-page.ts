@@ -45,12 +45,13 @@ export class SettingsPage {
 	}
 
 	/** Beantwortet Fragen der Seite. Ungültige Eingaben ergeben `{}`. */
-	ask(question: { request?: string; address?: unknown; delayAt?: unknown }): object {
+	ask(question: { request?: string; address?: unknown; delayAt?: unknown; reduceMotion?: unknown }): object {
 		if (question.request === "status") {
 			return {
 				address: this.#telemetry.address,
 				defaultAddress: DEFAULT_ADDRESS,
 				delayAt: this.#hooks.settings().delayAt ?? "now",
+				reduceMotion: this.#hooks.settings().reduceMotion === true,
 				connection: withoutMap(this.#telemetry.current),
 				raw: {
 					...this.#telemetry.raw,
@@ -63,6 +64,12 @@ export class SettingsPage {
 			if (delayAt !== "now" && delayAt !== "arrival") return {};
 			this.#hooks.save({ delayAt });
 			return { delayAt };
+		}
+		if (question.request === "saveReduceMotion") {
+			const { reduceMotion } = question;
+			if (typeof reduceMotion !== "boolean") return {};
+			this.#hooks.save({ reduceMotion });
+			return { reduceMotion };
 		}
 		const address = question.request === "saveAddress" ? parseAddress(question.address) : undefined;
 		if (address === undefined) return {};

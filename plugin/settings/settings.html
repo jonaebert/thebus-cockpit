@@ -26,10 +26,12 @@
 			button.quiet { color: #e8ecf3; background: none; border-color: #39414f; font-weight: 400; }
 			:is(input, select, button):focus-visible { outline: 2px solid #ffcf33; outline-offset: 2px; }
 			p { color: #a9b3c4; margin: 8px 0; }
-			#message, #delay-message { min-height: 1.5em; }
+			#message, #delay-message, #motion-message { min-height: 1.5em; }
 			.bad { color: #ff7463; }
 			.good { color: #4fdd9b; }
 			dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 24px; margin: 0 0 20px; }
+			.check { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+			.check input { flex: none; width: 20px; height: 20px; margin: 0; padding: 0; accent-color: #ffcf33; }
 			dt { color: #a9b3c4; }
 			dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 		</style>
@@ -52,6 +54,11 @@
 		</select>
 		<p id="delay-message" role="status"></p>
 		<p>„In diesem Moment“ vergleicht mit dem Fahrplan. Fährst du schneller als geplant, schrumpft der Wert bis zum Halt. „Am nächsten Halt“ rechnet mit deinem bisherigen Tempo aus, wann du ankommst.</p>
+
+		<h2>Animationen</h2>
+		<label class="check"><input id="reduce-motion" type="checkbox" disabled /> Animationen reduzieren</label>
+		<p id="motion-message" role="status"></p>
+		<p>Blinker und Warnblinker leuchten dann dauerhaft, statt zu blinken.</p>
 
 		<h2>Was das Spiel gerade meldet</h2>
 		<dl>
@@ -113,6 +120,8 @@
 					if (first) {
 						$("delay-at").value = status.delayAt;
 						$("delay-at").disabled = false;
+						$("reduce-motion").checked = status.reduceMotion;
+						$("reduce-motion").disabled = false;
 						input.placeholder = status.defaultAddress;
 						if (!input.value && status.address !== status.defaultAddress) input.value = status.address;
 					}
@@ -152,6 +161,19 @@
 				try {
 					const { delayAt } = await plugin.save({ request: "saveDelayAt", delayAt: $("delay-at").value });
 					if (!delayAt) throw new Error();
+					field.textContent = "Gespeichert";
+					field.className = "good";
+				} catch {
+					field.textContent = "Speichern hat nicht geklappt. Öffne die Seite neu.";
+					field.className = "bad";
+				}
+			});
+
+			$("reduce-motion").addEventListener("change", async () => {
+				const field = $("motion-message");
+				try {
+					const saved = await plugin.save({ request: "saveReduceMotion", reduceMotion: $("reduce-motion").checked });
+					if (saved.reduceMotion === undefined) throw new Error();
 					field.textContent = "Gespeichert";
 					field.className = "good";
 				} catch {

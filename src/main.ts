@@ -23,7 +23,7 @@ interface DeckEvent {
 	event: string;
 	action?: string;
 	context?: string;
-	payload?: { settings?: TileSettings & GlobalSettings; id?: number; request?: string; address?: unknown; delayAt?: unknown };
+	payload?: { settings?: TileSettings & GlobalSettings; id?: number; request?: string; address?: unknown; delayAt?: unknown; reduceMotion?: unknown };
 }
 
 function argument(name: string): string {
@@ -85,18 +85,18 @@ type Blinker = "left" | "right" | "warning";
 
 /** Die Bedienzustände, falls diese Taste gerade blinken soll. */
 const blinking = (kind: TileKind, connection: Connection) => {
-	if (!connection.online || !BLINKERS.includes(kind)) return undefined;
+	if (globalSettings.reduceMotion || !connection.online || !BLINKERS.includes(kind)) return undefined;
 	return connection.controls?.[kind as Blinker]?.on === true ? connection.controls : undefined;
 };
 
-/** In der Dunkelphase sieht ein eingeschalteter Blinker aus wie ein ausgeschalteter. */
+/** In der Dunkelphase erlischt das Zeichen. Der Strich unten bleibt, damit man sieht, dass er an ist. */
 function blink(kind: TileKind, connection: Connection): Connection {
 	const controls = blinking(kind, connection);
 	if (!controls) return connection;
 	// Die Uhr abzulesen taugt hier nicht: Feuert der Takt knapp daneben, fiele eine Phase aus.
 	blinkTimer ??= setInterval(redrawBlinkers, BLINK_TIME);
 	if (!dark) return connection;
-	return { ...connection, controls: { ...controls, [kind]: { ...controls[kind as Blinker]!, on: false } } } as Connection;
+	return { ...connection, controls: { ...controls, [kind]: { ...controls[kind as Blinker]!, dim: true } } } as Connection;
 }
 
 function redrawBlinkers(): void {

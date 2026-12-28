@@ -180,7 +180,7 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	assert.deepEqual(alerts, ["warning"]);
 	// Ein eingeschalteter Warnblinker wechselt zwischen hell und dunkel.
 	vehicle.WarningLights = "true";
-	for (const on of [true, false, true]) await shows("warning", renderTile("warning", { ...driving, controls: { doors: [], warning: { on, events: [] } } }));
+	for (const dim of [false, true, false]) await shows("warning", renderTile("warning", { ...driving, controls: { doors: [], warning: { on: true, dim, events: [] } } }));
 	// Und zwar gleichmäßig: Keine Phase fällt aus oder ist doppelt so lang.
 	const changes: number[] = [];
 	for (let last = images.get("warning"); changes.length < 9; await new Promise((r) => setTimeout(r, 10))) {
@@ -347,10 +347,12 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	assert.deepEqual(saved, { event: "setGlobalSettings", context: "de.jonaebert.thebus.sdPlugin", payload: { address: "", delayAt: "arrival" } });
 	await save({ request: "saveDelayAt", delayAt: "now" });
 	await shows("delay", renderTile("delay", driving));
+	assert.deepEqual(await (await save({ request: "saveReduceMotion", reduceMotion: "ja" })).json(), {});
+	assert.deepEqual(await (await save({ request: "saveReduceMotion", reduceMotion: true })).json(), { reduceMotion: true });
 	const other = `127.0.0.1:${(otherGame.address() as AddressInfo).port}`;
 	assert.deepEqual(await (await post(other)).json(), { address: other });
 	await shows("clock", renderTile("clock", { online: true, clock: 78330 }));
-	assert.deepEqual(saved, { event: "setGlobalSettings", context: "de.jonaebert.thebus.sdPlugin", payload: { address: other, delayAt: "now" } });
+	assert.deepEqual(saved, { event: "setGlobalSettings", context: "de.jonaebert.thebus.sdPlugin", payload: { address: other, delayAt: "now", reduceMotion: true } });
 
 	ask({ id: 7, request: "saveAddress", address: "" });
 	await shows("clock", renderTile("clock", driving));

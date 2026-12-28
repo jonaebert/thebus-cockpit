@@ -10,6 +10,8 @@ export type DelayAt = "now" | "arrival";
 export interface GlobalSettings {
 	address?: string;
 	delayAt?: DelayAt;
+	/** Nichts blinkt. */
+	reduceMotion?: boolean;
 }
 
 /**

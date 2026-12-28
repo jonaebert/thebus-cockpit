@@ -81,3 +81,12 @@ test("Türfreigabe überlässt Türen mit eigener Taste dieser Taste", () => {
 	assert.notEqual(tile(true, false), tile(false, false));
 	assert.equal(tile(true, true, [1]), tile(false, true), "Tür 2 hat keine eigene Taste");
 });
+
+test("Blinker: In der Dunkelphase bleibt der Strich unten farbig", () => {
+	const tile = (control: { on: boolean; dim?: boolean }) =>
+		renderTile("left", { online: true, controls: { doors: [], left: { ...control, events: ["IndicatorDown"] } } });
+	const track = (svg: string) => /<path d="M[\d.]+ \d+H[\d.]+" stroke="([^"]+)"/.exec(svg)![1];
+	assert.equal(track(tile({ on: true, dim: true })), track(tile({ on: true })));
+	assert.notEqual(track(tile({ on: true })), track(tile({ on: false })));
+	assert.notEqual(tile({ on: true, dim: true }), tile({ on: true }));
+});
