@@ -303,12 +303,17 @@ const padlock = (x: number) =>
 	stroke(`M${x - 4} 73V69a4 4 0 0 1 8 0V73`, COLOR.background, 3) +
 	`<rect x="${x - 7}" y="72" width="14" height="11" rx="2" fill="${COLOR.background}"/>`;
 
-/** Zwei Türflügel im Rahmen. Offen stehen sie an den Seiten, gesperrte bleiben zu und sind rot. */
-function doorSymbol(open: boolean, color: string, locked: Wing[] = []): string {
+const badge = (x: number) =>
+	`<rect x="${x - 8}" y="64" width="16" height="24" rx="4" fill="${COLOR.late}"/>` + padlock(x);
+
+/** Zwei Türflügel im Rahmen. Offen stehen sie an den Seiten, gesperrte sind rot. */
+function doorSymbol(open: boolean, color: string, locked: Wing[] = [], bothOpen = false): string {
 	const leaf = (x: number, width: number, fill: string) => `<rect x="${x}" y="49" width="${width}" height="50" rx="3" fill="${fill}"/>`;
 	const wing = (side: Wing, closedAt: number, openAt: number) => {
-		if (locked.includes(side)) return leaf(closedAt, 23, COLOR.late) + padlock(closedAt + 11.5);
-		return open ? leaf(openAt, 9, color) : leaf(closedAt, 23, color);
+		if (!locked.includes(side)) return open ? leaf(openAt, 9, color) : leaf(closedAt, 23, color);
+		// Steht der gesperrte Flügel doch offen, sitzt das Schloss neben ihm.
+		if (bothOpen) return leaf(openAt, 9, COLOR.late) + badge(side === "left" ? 64 : 80);
+		return leaf(closedAt, 23, COLOR.late) + padlock(closedAt + 11.5);
 	};
 	return stroke("M40 101V47H104V101", color, 6) + wing("left", 47, 46) + wing("right", 74, 89);
 }
@@ -319,7 +324,7 @@ const arrow = (color: string) =>
 interface Look {
 	/** Farbe, solange die Funktion an ist. */
 	color: string;
-	symbol(on: boolean, color: string, locked?: Wing[]): string;
+	symbol(on: boolean, color: string, locked?: Wing[], bothOpen?: boolean): string;
 }
 
 const LOOKS: Record<ControlKind, Look> = {
@@ -351,7 +356,7 @@ function clearanceWithOpenDoor(open: number[], control: Control): string {
 }
 
 /** Ein gestrichelter Strich unten heißt: Diese Taste kann hier nur anzeigen. */
-function controlTile(kind: ControlKind, controls: Controls, settings: TileSettings): string {
+function controlTile(kind: ControlKind, controls: Controls, settings: TileSettings, ownTiles: number[]): string {
 	const door = doorNumber(settings);
 	const title = kind === "door" ? `${TILES.door} ${door}` : TILES[kind];
 	const control: Control | undefined = kind === "door" ? controls.doors[door - 1] : controls[kind];
@@ -359,7 +364,8 @@ function controlTile(kind: ControlKind, controls: Controls, settings: TileSettin
 	const { color, symbol } = LOOKS[kind];
 	const on = control.on === true;
 	if (kind === "clearance") {
-		const open = controls.doors.flatMap((entry, i) => (entry?.on ? [i + 1] : []));
+		// Türen mit eigener Taste zeigen das selbst.
+		const open = controls.doors.flatMap((entry, i) => (entry?.on && !ownTiles.includes(i + 1) ? [i + 1] : []));
 		if (open.length) return clearanceWithOpenDoor(open, control);
 	}
 	// Ohne gemeldeten Zustand bleibt das Symbol weiß, damit es nicht wie „aus“ wirkt.
@@ -367,7 +373,7 @@ function controlTile(kind: ControlKind, controls: Controls, settings: TileSettin
 	const word = kind === "door" && control.on !== undefined ? (on ? "offen" : "zu") : "";
 	return frame(
 		(word ? header(title, word, fill) : label(title, on ? color : COLOR.label)) +
-			symbol(on, fill, control.locked) +
+			symbol(on, fill, control.locked, control.bothOpen) +
 			line(START, END, on ? color : COLOR.track, control.events.length ? "" : "0.1 13.61"),
 	);
 }
@@ -378,13 +384,20 @@ const NAVI_MESSAGES: Record<Exclude<Navi["state"], "live">, string> = {
 	off: "Abseits der Route",
 };
 
-export function renderTile(kind: TileKind, connection: Connection, settings: TileSettings = {}, delayAt: DelayAt = "now"): string {
+export function renderTile(
+	kind: TileKind,
+	connection: Connection,
+	settings: TileSettings = {},
+	delayAt: DelayAt = "now",
+	/** Türen, für die gerade eine eigene Taste zu sehen ist. */
+	ownTiles: number[] = [],
+): string {
 	if (!connection.online) return idle(kind, "Spiel nicht verbunden");
 	if (kind === "clock") return connection.clock === undefined ? idle(kind, "Keine Daten") : clockTile(connection.clock);
 	if ((CONTROLS as readonly string[]).includes(kind)) {
 		const title = kind === "door" ? `${TILES.door} ${doorNumber(settings)}` : TILES[kind];
 		if (!connection.controls) return idle(kind, "Kein Bus", title);
-		return controlTile(kind as ControlKind, connection.controls, settings);
+		return controlTile(kind as ControlKind, connection.controls, settings, ownTiles);
 	}
 	if (kind === "speed" || kind === "request") {
 		if (!connection.bus) return idle(kind, "Kein Bus");

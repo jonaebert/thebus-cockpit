@@ -71,3 +71,13 @@ test("Türfreigabe zeigt offene Türen, auch bei ausgeschalteter Freigabe", () =
 	}
 	assert.notEqual(tile(true, true), tile(false, true));
 });
+
+test("Türfreigabe überlässt Türen mit eigener Taste dieser Taste", () => {
+	const tile = (first: boolean, second: boolean, ownTiles: number[] = []) => {
+		const doors = [first, second].map((on) => ({ on, events: [] }));
+		return renderTile("clearance", { online: true, controls: { clearance: { on: true, events: ["x"] }, doors } }, {}, "now", ownTiles);
+	};
+	assert.equal(tile(true, false, [1]), tile(false, false));
+	assert.notEqual(tile(true, false), tile(false, false));
+	assert.equal(tile(true, true, [1]), tile(false, true), "Tür 2 hat keine eigene Taste");
+});

@@ -37,6 +37,11 @@ test("Gesperrte Flügel der vorderen Tür, wie im Solaris", () => {
 	assert.deepEqual(front("Primary", "Secondary"), ["right"]);
 	assert.deepEqual(front("Secondary", "Secondary"), ["left", "right"]);
 	assert.equal(front("Primary", "Primary"), undefined);
+	const both = (Progress: string) =>
+		read({ Doors: [{ Name: "Door Front", Open: "true", Progress }], Buttons: [button("Door Lock Right", "Secondary", "LockRightDoor")] })
+			.doors[0]?.bothOpen;
+	assert.equal(both("0.5"), undefined);
+	assert.equal(both("1.0"), true);
 });
 
 test("Türen: ohne Schalter nur Anzeige, ohne Tür nichts", () => {

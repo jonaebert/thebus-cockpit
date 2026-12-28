@@ -12,6 +12,8 @@ export interface Control {
 	events: string[];
 	/** Gesperrte Flügel der vorderen Tür. Fehlt, wenn keiner gesperrt ist oder der Bus es nicht meldet. */
 	locked?: Wing[];
+	/** Trotz Sperre stehen beide Flügel offen, zum Beispiel weil erst danach gesperrt wurde. */
+	bothOpen?: boolean;
 }
 
 export type Wing = "left" | "right";
@@ -72,7 +74,11 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 	const buttonWith = (action: string) => buttons.find((button) => button.actions.includes(action));
 	const controls: Controls = { doors: [] };
 
-	const doors = entries(raw.Doors).map(([, door]) => ({ name: String(field(door, "name") ?? ""), open: flag(field(door, "open")) }));
+	const doors = entries(raw.Doors).map(([, door]) => ({
+		name: String(field(door, "name") ?? ""),
+		open: flag(field(door, "open")),
+		progress: number(field(door, "progress")),
+	}));
 	controls.doors = DOORS.map(({ name, events }) => {
 		const door = doors.find((candidate) => name.test(candidate.name));
 		const found = first(events);
@@ -85,7 +91,11 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 	// melden Werte, aus denen die Seite nicht sicher hervorgeht.
 	const locked = (["left", "right"] as const).filter((wing) => switched(buttonWith(wing === "left" ? "LockLeftDoor" : "LockRightDoor")));
 	const front = controls.doors[0];
-	if (front && locked.length) front.locked = locked;
+	if (front && locked.length) {
+		front.locked = locked;
+		// Der Weg der Tür steht bei 0,5, wenn nur ein Flügel offen ist, und bei 1, wenn beide offen sind.
+		if (front.on && (doors.find(({ name }) => DOORS[0]!.name.test(name))?.progress ?? 0) > 0.6) front.bothOpen = true;
+	}
 
 	const add = (kind: Exclude<ControlKind, "door">, on: boolean | undefined, events: string[]) => {
 		if (events.length || on !== undefined) controls[kind] = { ...(on !== undefined && { on }), events };

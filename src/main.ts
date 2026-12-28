@@ -71,7 +71,8 @@ async function showSettings(): Promise<void> {
 }
 
 function draw(context: string, key: Key): void {
-	const svg = renderTile(key.kind, telemetry.current, key.settings, globalSettings.delayAt);
+	const doorTiles = [...keys.values()].filter(({ kind }) => kind === "door").map(({ settings }) => doorNumber(settings));
+	const svg = renderTile(key.kind, telemetry.current, key.settings, globalSettings.delayAt, doorTiles);
 	if (svg === key.shown || socket.readyState !== WebSocket.OPEN) return;
 	key.shown = svg;
 	const image = `data:image/svg+xml,${encodeURIComponent(svg)}`;
