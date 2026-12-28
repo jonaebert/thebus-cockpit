@@ -2,6 +2,10 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.6.0
+
+- Tür 1 zeigt gesperrte Flügel auch im MAN. Welche Stellung welche Seite ist, muss noch im Spiel bestätigt werden.
+
 ## 0.5.4
 
 - Tür 1 im MAN: Die Taste drückt den Türtaster und lässt ihn wieder los. Im Spiel noch ungetestet.

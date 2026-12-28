@@ -89,13 +89,16 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 		return { ...(door?.open !== undefined && { on: door.open }), events: found };
 	});
 
-	// Nur eigene Schalter je Flügel sind eindeutig. Busse mit einem Schalter für drei Stellungen
-	// melden Werte, aus denen die Seite nicht sicher hervorgeht.
+	// Solaris hat einen Schalter je Flügel. MAN hat einen mit drei Stellungen. Andere Busse mit nur
+	// einem Schalter bleiben außen vor, weil nicht belegt ist, welcher Wert welche Seite meint.
 	const lockAction = (wing: Wing) => (wing === "left" ? "LockLeftDoor" : "LockRightDoor");
-	const locked = WINGS.filter((wing) => switched(buttonWith(lockAction(wing))));
+	const combined = buttonWith("ToggleDoorLockingLeft");
+	// Die Zuordnung der Stellungen beim MAN ist vom Solaris übernommen.
+	const position = { left: "tertiary", right: "secondary" };
+	const locked = WINGS.filter((wing) => switched(buttonWith(lockAction(wing))) || combined?.state === position[wing]);
 	const front = controls.doors[0];
 	if (front && locked.length) front.locked = locked;
-	if (front?.on && WINGS.some((wing) => buttonWith(lockAction(wing)))) {
+	if (front?.on && (combined || WINGS.some((wing) => buttonWith(lockAction(wing))))) {
 		// Der Weg der Tür steht bei 0,5, wenn nur ein Flügel offen ist, und bei 1, wenn beide offen sind.
 		const progress = doors.find(({ name }) => DOORS[0]!.name.test(name))?.progress ?? 0;
 		front.wings = progress > 0.6 ? [...WINGS] : WINGS.filter((wing) => !locked.includes(wing));

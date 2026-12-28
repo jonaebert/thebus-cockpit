@@ -39,6 +39,14 @@ test("Gesperrte Flügel der vorderen Tür, wie im Solaris", () => {
 	assert.equal(front("Primary", "Primary"), undefined);
 });
 
+test("Gesperrte Flügel im MAN mit einem Schalter für beide Seiten", () => {
+	const locked = (State: string) =>
+		read({ Doors: [door("Door Front")], Buttons: [button("Door Lock", State, "ToggleDoorLockingLeft", "ToggleDoorLockingRight")] }).doors[0]!.locked;
+	assert.equal(locked("Primary"), undefined);
+	assert.deepEqual(locked("Tertiary"), ["left"]);
+	assert.deepEqual(locked("Secondary"), ["right"]);
+});
+
 test("Sperren bei offener Tür bewegt keinen Flügel", () => {
 	const memory = new WingMemory();
 	const front = (open: string, left: string, right: string, Progress = "0.5", vehicle = "bus") => {
