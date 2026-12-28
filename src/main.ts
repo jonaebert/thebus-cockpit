@@ -37,7 +37,9 @@ const socket = new WebSocket(`ws://127.0.0.1:${argument("-port")}`);
 const telemetry = new Telemetry(DEFAULT_ADDRESS, () => keys.forEach((key, context) => draw(context, key)));
 
 const updateActivity = () => {
-	telemetry.setNavi([...keys.values()].some((key) => key.kind === "navi"));
+	const shown = new Set([...keys.values()].map((key) => key.kind));
+	telemetry.setNavi(shown.has("navi"));
+	telemetry.setBus(shown.has("speed") || shown.has("request"));
 	telemetry.setActive(keys.size > 0 || settingsPage.isOpen);
 };
 const settingsPage = new SettingsPage(telemetry, {

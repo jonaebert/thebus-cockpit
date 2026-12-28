@@ -1,10 +1,10 @@
 # Cockpit für The Bus
 
-Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein Stream Deck. Das Plugin ist noch eine **Beta** (Version 0.x). Aktuell zeigen die Tasten live Fahrplan und Navi, die Bedienung des Busses ist [in Arbeit](https://github.com/jonaebert/thebus-cockpit/milestones).
+Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein Stream Deck. Das Plugin ist noch eine **Beta** (Version 0.x). Aktuell zeigen die Tasten live Fahrplan, Navi, Tempo und Haltewunsch, die Bedienung des Busses ist [in Arbeit](https://github.com/jonaebert/thebus-cockpit/milestones).
 
 | Software | Stand |
 |---|---|
-| [OpenDeck](https://github.com/nekename/OpenDeck) unter Linux | im Spiel getestet, die Navi-Taste noch nicht |
+| [OpenDeck](https://github.com/nekename/OpenDeck) unter Linux | im Spiel getestet, die Tasten Tempo und Haltewunsch noch nicht |
 | Stream-Deck-Software ab 6.6 unter Windows | Plugin automatisch unter Windows geprüft, in der Software selbst noch ungetestet |
 | Stream-Deck-Software ab 6.6 unter macOS | ungetestet |
 
@@ -20,6 +20,8 @@ Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein St
 | **Spielzeit** | Uhrzeit im Spiel | Sekunden der laufenden Minute |
 | **Ziel** | Endstation und Zahl der verbleibenden Halte | Fortschritt der ganzen Fahrt |
 | **Navi** | Karte in Fahrtrichtung mit Route, nächster Abbiegung oder nächstem Halt und der Entfernung dorthin | entfällt |
+| **Tempo** | Geschwindigkeit in km/h und das aktuelle Tempolimit als Schild. Ab 3 km/h zu viel wird die Anzeige rot. | Tempo im Verhältnis zum Limit |
+| **Haltewunsch** | Leuchtet rot, sobald jemand aussteigen möchte, mit eigener Anzeige für den Rollstuhlwunsch, wenn der Bus ihn meldet | leuchtet mit |
 
 Bei **Verspätung** kannst du einstellen, ab welcher Abweichung der Bus nicht mehr als pünktlich gilt und ob Sekunden angezeigt werden.
 
@@ -90,6 +92,7 @@ npm run preview  # erneuert docs/vorschau.png
 | `src/trip.ts` | Fahrtlogik und Verspätung |
 | `src/telemetry.ts` | Abfrage des Spiels |
 | `src/navi.ts` | Karte und Abbiegungen |
+| `src/bus.ts` | Tempo, Tempolimit und Haltewunsch |
 | `src/tiles.ts` | Gestaltung der Tasten |
 | `src/address.ts` | Prüfung der Telemetrie-Adresse |
 | `plugin/inspector/` | Einstellungen der Tasten |

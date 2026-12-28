@@ -30,6 +30,8 @@ const ACTIONS = {
 	clock: `<circle cx="12" cy="12" r="8.5" stroke="#fff" stroke-width="2"/>` + stroke("M12 7v5l3.5 2"),
 	destination: stroke("M7 21V4M7 5h11l-3 3.5 3 3.5H7"),
 	navi: stroke("M12 3l7 17-7-4-7 4z"),
+	speed: stroke("M4.5 18a9 9 0 1 1 15 0M12 13.5l4-4.5"),
+	request: `<circle cx="12" cy="12" r="8.5" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="#fff"/>`,
 };
 
 export function writeIcons(directory) {

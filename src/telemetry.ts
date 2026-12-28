@@ -1,8 +1,9 @@
 // Fragt die Telemetrie-Schnittstelle von The Bus ab, solange mindestens eine Taste sichtbar ist.
+import { pickVehicle, readBus, type Bus, type RawVehicle } from "./bus.ts";
 import { navigate, Roadmap, type Navi, type Point, type RawRoadmap, type RawRoute } from "./navi.ts";
 import { parsePosition, TripTracker, type GameState, type RawMission, type RawPlayer, type RawWorld, type Snapshot } from "./trip.ts";
 
-export type Connection = { online: false } | ({ online: true; navi?: Navi } & GameState);
+export type Connection = { online: false } | ({ online: true; navi?: Navi; bus?: Bus } & GameState);
 
 const POLL_EVERY = 1000;
 const TIMEOUT = 2500;
@@ -24,8 +25,9 @@ export class Telemetry {
 	#failures = 0;
 	current: Connection = { online: false };
 	/** Letzte Rohdaten des Spiels, für die Diagnose auf der Einstellungsseite. */
-	raw: Snapshot & { route?: RawRoute; roadmap?: object } = {};
+	raw: Snapshot & { vehicle?: RawVehicle; route?: RawRoute; roadmap?: object } = {};
 	#wantsNavi = false;
+	#wantsBus = false;
 	#roadmap: Roadmap | undefined;
 	/** Vorher wird das Straßennetz nicht noch einmal geladen. */
 	#roadmapAfter = 0;
@@ -60,6 +62,11 @@ export class Telemetry {
 		this.#wantsNavi = wanted;
 	}
 
+	/** Die Fahrzeugdaten werden nur abgefragt, wenn eine Taste sie braucht. */
+	setBus(wanted: boolean): void {
+		this.#wantsBus = wanted;
+	}
+
 	setActive(active: boolean): void {
 		this.#active = active;
 		if (!active) clearTimeout(this.#timer);
@@ -80,13 +87,17 @@ export class Telemetry {
 			const world = await this.#get<RawWorld>(address, "world");
 			const player = await this.#get<RawPlayer>(address, "player");
 			const mission = await this.#get<RawMission>(address, "mission");
-			// Das Navi ist eine Zugabe. Klemmt es, laufen die übrigen Tasten weiter.
+			// Fahrzeug und Navi sind Zugaben. Klemmen sie, laufen die übrigen Tasten weiter.
+			const vehicle = this.#wantsBus
+				? await this.#get<RawVehicle>(address, "vehicles/Current").then(pickVehicle, () => this.raw.vehicle)
+				: undefined;
 			const route = this.#wantsNavi ? await this.#get<RawRoute>(address, "routelaneids").catch(() => undefined) : undefined;
 			if (generation === this.#generation) {
 				this.#failures = 0;
-				this.raw = { world, player, mission, ...(this.#wantsNavi && { route, roadmap: this.raw.roadmap }) };
+				this.raw = { world, player, mission, ...(this.#wantsBus && { vehicle }), ...(this.#wantsNavi && { route, roadmap: this.raw.roadmap }) };
 				const state = this.#tracker.update(this.raw);
 				connection = { online: true, ...state };
+				if (this.#wantsBus) connection.bus = readBus(vehicle);
 				if (this.#wantsNavi) connection.navi = this.#navigate(state, route, address);
 			}
 		} catch {

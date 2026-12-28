@@ -30,6 +30,11 @@ const tiles = [
 	["delay", game({ delay: 3725 })],
 	["destination", game({ stopsLeft: 0, stop: "Mäckeritzwiesen" })],
 	["navi", { ...game(), navi }],
+	["speed", { online: true, bus: { speed: 38, limit: 50 } }],
+	["speed", { online: true, bus: { speed: 57, limit: 50 } }],
+	["request", { online: true, bus: { stopRequest: "none" } }],
+	["request", { online: true, bus: { stopRequest: "stop" } }],
+	["request", { online: true, bus: { stopRequest: "wheelchair" } }],
 	["delay", { online: false }],
 ];
 const columns = 5, size = 144, gap = 16;

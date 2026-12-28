@@ -26,6 +26,7 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 		"/world": { DateTime: "2026-05-04T08:03:15" },
 		"/player": { GeoLocation: [52.505, 13.4] },
 		"/mission": { Stops: stops, NextStopIndex: 1 },
+		"/vehicles/Current": { VehicleModel: "Citywide LF", Speed: 38.4, AllowedSpeed: 50, AllLamps: { TachoStopRequest: 1 }, Buttons: [] },
 		"/routelaneids": { Paths: [{ PathLanes: [0] }] },
 	};
 	const lanes = { type: "FeatureCollection", features: [{ geometry: { type: "LineString", coordinates: [[13.4, 52.5], [13.4, 52.511]] } }] };
@@ -130,6 +131,13 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	assert.equal(map.state, "live");
 	await shows("navi", renderTile("navi", { ...driving, navi: map }));
 
+	assert.ok(!asked.has("/vehicles/Current"), "ohne Tempo oder Haltewunsch keine Fahrzeugabfrage");
+	const bus = { speed: 38.4, limit: 50, stopRequest: "stop" } as const;
+	for (const kind of ["speed", "request"] as const) {
+		send("willAppear", kind);
+		await shows(kind, renderTile(kind, { ...driving, bus }));
+	}
+
 	const before = sent;
 	await new Promise((r) => setTimeout(r, 2200));
 	assert.equal(sent, before, "unveränderte Tasten werden nicht neu gesendet");
@@ -154,7 +162,7 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	setAddress("");
 	await shows("clock", renderTile("clock", driving));
 
-	for (const kind of ["delay", "stop", "departure", "clock", "destination", "navi"] as const) send("willDisappear", kind);
+	for (const kind of ["delay", "stop", "departure", "clock", "destination", "navi", "speed", "request"] as const) send("willDisappear", kind);
 	await new Promise((r) => setTimeout(r, 500));
 	const quiet = requests;
 	await new Promise((r) => setTimeout(r, 2200));

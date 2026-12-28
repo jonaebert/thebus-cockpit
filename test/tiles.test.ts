@@ -48,6 +48,10 @@ test("Jede Taste zeichnet jeden Zustand ohne ungültige Zahlen", () => {
 		{ online: true, clock: 0 },
 		{ online: true, clock: 0, trip },
 		{ online: true, clock: 1, trip: { ...trip, atStop: true, delay: -9999, departure: 0, untilDeparture: -9999 } },
+		{ online: true, bus: {} },
+		{ online: true, bus: { speed: 0, stopRequest: "none" } },
+		{ online: true, bus: { speed: 123, limit: 100, stopRequest: "stop" } },
+		{ online: true, bus: { speed: 5, limit: 5, stopRequest: "wheelchair" } },
 	] as const;
 	for (const kind of Object.keys(TILES) as TileKind[])
 		for (const state of states) {

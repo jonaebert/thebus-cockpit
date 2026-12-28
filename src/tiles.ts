@@ -1,6 +1,7 @@
 // Gestaltung der Tasten. Jede Taste hat oben eine Beschriftung, in der Mitte den Wert und
 // unten eine „Strecke“, die denselben Wert als Position zeigt.
 import type { DelayAt } from "./address.ts";
+import type { Bus } from "./bus.ts";
 import type { Navi, NaviView, Point } from "./navi.ts";
 import type { Connection } from "./telemetry.ts";
 import { drawText, fitBlock, fitLine, measure } from "./text.ts";
@@ -13,6 +14,8 @@ export const TILES = {
 	clock: "Spielzeit",
 	destination: "Ziel",
 	navi: "Navi",
+	speed: "Tempo",
+	request: "Haltewunsch",
 } as const;
 export type TileKind = keyof typeof TILES;
 
@@ -34,6 +37,7 @@ export const COLOR = {
 	late: "#FF7463",
 	early: "#62B6FF",
 	onTime: "#4FDD9B",
+	alarm: "#D92B22",
 };
 
 const LEFT = 14;
@@ -225,6 +229,44 @@ function naviTile(navi: NaviView, atStop: boolean): string {
 	);
 }
 
+/** Erst ab so vielen km/h über dem Limit gilt der Bus als zu schnell. */
+const SPEED_TOLERANCE = 3;
+
+function speedTile({ speed, limit }: Bus): string {
+	if (speed === undefined) return idle("speed", "Keine Daten");
+	const tooFast = limit !== undefined && Math.round(speed) >= limit + SPEED_TOLERANCE;
+	const fill = tooFast ? COLOR.late : COLOR.route;
+	const text = limit === undefined ? "" : String(limit);
+	const sign =
+		limit === undefined
+			? ""
+			: `<circle cx="105" cy="36" r="23" fill="${COLOR.value}" stroke="${COLOR.alarm}" stroke-width="7"/>` +
+				drawText(text, 105 - measure(text, "display", limit < 100 ? 28 : 21) / 2, limit < 100 ? 46 : 43.5, {
+					face: "display", size: limit < 100 ? 28 : 21, fill: COLOR.background,
+				});
+	// Ohne Limit reicht die Strecke bis 100 km/h.
+	const x = at(speed / (limit ?? 100));
+	return frame(
+		label(TILES.speed, tooFast ? COLOR.late : COLOR.label, limit === undefined ? WIDTH : 62) +
+			drawText(String(Math.round(speed)), LEFT, 102, { face: "display", size: 58, fill: tooFast ? COLOR.late : COLOR.value }) +
+			sign +
+			line(START, END, COLOR.track) +
+			line(START, x, fill),
+	);
+}
+
+function requestTile({ stopRequest }: Bus): string {
+	if (stopRequest === undefined) return idle("request", "Dieser Bus meldet nichts");
+	if (stopRequest === "none") return frame(label(TILES.request, COLOR.muted) + bigValue("Keiner", COLOR.muted) + line(START, END, COLOR.track));
+	// Die ganze Taste leuchtet, damit der Wunsch auch im Augenwinkel auffällt.
+	return frame(
+		`<rect width="144" height="144" fill="${COLOR.alarm}"/>` +
+			label(TILES.request, COLOR.value) +
+			bigValue(stopRequest === "wheelchair" ? "Rollstuhl" : "STOP") +
+			line(START, END, COLOR.value),
+	);
+}
+
 const NAVI_MESSAGES: Record<Exclude<Navi["state"], "live">, string> = {
 	loading: "Karte lädt",
 	none: "Keine Route",
@@ -234,6 +276,10 @@ const NAVI_MESSAGES: Record<Exclude<Navi["state"], "live">, string> = {
 export function renderTile(kind: TileKind, connection: Connection, settings: TileSettings = {}, delayAt: DelayAt = "now"): string {
 	if (!connection.online) return idle(kind, "Spiel nicht verbunden");
 	if (kind === "clock") return connection.clock === undefined ? idle(kind, "Keine Daten") : clockTile(connection.clock);
+	if (kind === "speed" || kind === "request") {
+		if (!connection.bus) return idle(kind, "Kein Bus");
+		return kind === "speed" ? speedTile(connection.bus) : requestTile(connection.bus);
+	}
 	if (!connection.trip) return idle(kind, "Keine Fahrt");
 	const { delay, delayAtArrival } = connection.trip;
 	const trip = { ...connection.trip, delay: delayAt === "arrival" ? delayAtArrival : delay };
