@@ -180,7 +180,7 @@ function destinationTile(trip: Trip): string {
 	const x = at(trip.stopsTotal > 1 ? 1 - trip.stopsLeft / (trip.stopsTotal - 1) : 1);
 	const arrived = trip.stopsLeft === 0;
 	return frame(
-		(arrived ? label("Angekommen", COLOR.route) : header(TILES.destination, `noch ${trip.stopsLeft}`, COLOR.route)) +
+		(arrived ? label("Angekommen", COLOR.route) : header(TILES.destination, trip.stopsLeft === 1 ? "1 Halt" : `${trip.stopsLeft} Halte`, COLOR.route)) +
 			name(trip.destination) +
 			line(START, END, COLOR.track) +
 			line(START, x, COLOR.route) +

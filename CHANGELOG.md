@@ -2,6 +2,10 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.2.1
+
+- Die Taste Ziel nennt die verbleibenden Haltestellen jetzt als „2 Halte“ statt „noch 2“
+
 ## 0.2.0
 
 - Neue Taste Tempo mit Tempolimit, wird bei Überschreitung rot
