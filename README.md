@@ -36,7 +36,7 @@ Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein St
 | **Haltestellenbremse** | schaltet die Bremse um | die Bremse hält |
 | **Blinker links / rechts** | schaltet den Blinker, erneut gedrückt wieder aus | der Blinker an ist (die Taste blinkt, abschaltbar unter „Animationen reduzieren“) |
 | **Warnblinker** | schaltet um | der Warnblinker an ist (die Taste blinkt) |
-| **Kneeling** (Absenken, Anheben oder Automatik) | wirkt, solange du die Taste hältst | der Bus abgesenkt ist (Mercedes eCitaro, gelesen am Federweg). Meldet der Bus nichts, bleibt das Zeichen weiß |
+| **Kneeling** | senkt ab und hebt an im Wechsel, solange du die Taste hältst. Auch nur eine Richtung oder die Automatik ist wählbar | der Bus abgesenkt ist (Mercedes eCitaro, gelesen am Federweg). Meldet der Bus nichts, bleibt das Zeichen weiß |
 | **Rampe** | fährt abwechselnd aus und ein, solange du die Taste hältst. Die Beschriftung zeigt den nächsten Schritt. Auch nur eine Richtung ist wählbar | die Rampe draußen ist (Mercedes eCitaro). In anderen Bussen merkt sich das Plugin seinen letzten Befehl |
 | **Innenlicht** (ein/aus, gedimmt, hell) | schaltet das Licht. MAN und Scania kennen statt gedimmt und hell nur dunkler und heller | das Licht an ist |
 | **Fahrerlicht** | schaltet um | das Licht an ist |

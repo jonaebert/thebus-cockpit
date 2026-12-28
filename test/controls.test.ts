@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pickVehicle } from "../src/bus.ts";
-import { RampMemory, readControls, select, WingMemory, type Wing } from "../src/controls.ts";
+import { readControls, select, ToggleMemory, WingMemory, type Wing } from "../src/controls.ts";
 
 const button = (Name: string, State: string, ...Actions: string[]) => ({ Name, State, Actions });
 const door = (Name: string, Open = "false") => ({ Name, Open });
@@ -204,7 +204,7 @@ test("Kneeling, Rampe und Licht wie im eCitaro", () => {
 		],
 		AllLamps: { "Interior Lights": 0, "Interior Lights Door1": 1, "InteriorLightDimmState LED": 0.3, "Driver Light": 1 },
 	});
-	assert.deepEqual(select(controls, "kneel"), { events: ["KneelDown"], hold: true });
+	assert.deepEqual(select(controls, "kneel"), { events: ["KneelDown"], hold: true, direction: "down", title: "Absenken" });
 	assert.deepEqual(select(controls, "kneel", { kneel: "auto" }), { events: ["Pedestrians"], hold: true, on: false });
 	assert.deepEqual(select(controls, "ramp", { ramp: "in" })!.events, ["ElectricRampIn"]);
 	assert.deepEqual(select(controls, "light"), { events: ["TogglePassengersLight"], hold: true, on: false });
@@ -232,7 +232,7 @@ test("Haltewunsch zurücksetzen, wo der Bus es anbietet", () => {
 });
 
 test("Eine Rampentaste wechselt die Richtung und vergisst sie beim Buswechsel", () => {
-	const memory = new RampMemory();
+	const memory = new ToggleMemory("ramp");
 	const next = (vehicle: string) => {
 		const controls = read({ Buttons: [button("WheelchairRamp", "Primary", "ElectricRampIn", "ElectricRampOut", "None")] });
 		memory.apply(controls, vehicle);
@@ -251,7 +251,7 @@ test("eCitaro: Die Rampentaste folgt der Lampe im Bus", () => {
 			Buttons: [button("WheelchairRamp", "Primary", "ElectricRampIn", "ElectricRampOut")],
 			AllLamps: { "ButtonLight WheelchairRamp State1": State1, "ButtonLight WheelchairRamp State2": 0 },
 		});
-		const memory = new RampMemory();
+		const memory = new ToggleMemory("ramp");
 		memory.apply(controls, "bus");
 		return select(controls, "ramp")!;
 	};
@@ -275,4 +275,24 @@ test("eCitaro: Absenken am Federweg, automatisches Kneeling an der Lampe", () =>
 	assert.deepEqual(kneel([18.71, 19.45, 18.74], [20.31, 20.98, 20.16]), [true, true]);
 	assert.deepEqual(kneel([18.04, 18.29, 17.54], [18.34, 18.05, 17.64], 0, 0, "On"), [false, false]);
 	assert.equal(kneel([18.71, 19.45, 18.74], [20.31, 20.98, 20.16], 30)[0], false);
+});
+
+test("Eine Kneeling-Taste: senkt ab, hebt an, mit und ohne Meldung vom Bus", () => {
+	const buttons = [button("Kneeling", "Primary", "KneelDown", "KneelUp")];
+	const memory = new ToggleMemory("kneel");
+	const next = () => {
+		const controls = read({ Buttons: buttons });
+		memory.apply(controls, "bus");
+		return select(controls, "kneel")!.events;
+	};
+	assert.deepEqual(next(), ["KneelDown"]);
+	memory.moved("KneelDown");
+	assert.deepEqual(next(), ["KneelUp"]);
+	// Das automatische Kneeling daneben ändert nichts an der Richtung.
+	memory.moved("Pedestrians");
+	assert.deepEqual(next(), ["KneelUp"]);
+	// Meldet der Bus die Lage, zählt sie.
+	const controls = read({ Buttons: buttons, AllLamps: { "LED Kneeling": 1 } });
+	new ToggleMemory("kneel").apply(controls, "bus");
+	assert.deepEqual(select(controls, "kneel")!.events, ["KneelUp"]);
 });

@@ -7,7 +7,7 @@ export type ControlKind = (typeof CONTROLS)[number];
 
 /** Tasten mit wählbarer Funktion. Die erste gilt, solange nichts gewählt ist. */
 export const VARIANTS = {
-	kneel: ["down", "up", "auto"],
+	kneel: ["toggle", "down", "up", "auto"],
 	ramp: ["toggle", "out", "in"],
 	light: ["toggle", "dim", "bright"],
 } as const;
@@ -34,8 +34,8 @@ export function variant<K extends keyof typeof VARIANTS>(kind: K, choice: Choice
 export interface Control {
 	/** Wie ein Taster im Bus: gedrückt, solange die Taste gedrückt ist. */
 	hold?: boolean;
-	/** Was der nächste Druck auf die Rampentaste bewirkt. */
-	direction?: "out" | "in";
+	/** Was der nächste Druck auf eine Wechseltaste bewirkt. */
+	direction?: "out" | "in" | "down" | "up";
 	/** Beschriftung, wenn die Funktion in diesem Bus anders wirkt als üblich. */
 	title?: string;
 	/** Fehlt, wenn der Bus den Zustand nicht meldet. */
@@ -129,32 +129,49 @@ function lit(raw: RawVehicle, names: RegExp, above = 0): boolean | undefined {
 	return found.length ? found.some(([, value]) => (number(value) ?? Number(isOn(value))) > above) : undefined;
 }
 
-const rampStep = (out: boolean, on?: boolean): Control => ({
-	...(on !== undefined && { on }),
-	events: [out ? "ElectricRampOut" : "ElectricRampIn"],
-	hold: true,
-	direction: out ? "out" : "in",
-	title: out ? "Rampe aus" : "Rampe ein",
-});
+/** Die zwei Schritte einer Wechseltaste, zuerst der aus der Ruhelage. */
+const STEPS = {
+	ramp: [
+		{ event: "ElectricRampOut", direction: "out", title: "Rampe aus" },
+		{ event: "ElectricRampIn", direction: "in", title: "Rampe ein" },
+	],
+	kneel: [
+		{ event: "KneelDown", direction: "down", title: "Absenken" },
+		{ event: "KneelUp", direction: "up", title: "Anheben" },
+	],
+} as const;
+type Toggled = keyof typeof STEPS;
+
+/** `active`: Die Rampe ist draußen oder der Bus unten, der nächste Druck nimmt das zurück. */
+function step(kind: Toggled, active: boolean, on?: boolean): Control {
+	const { event, direction, title } = STEPS[kind][active ? 1 : 0];
+	return { ...(on !== undefined && { on }), events: [event], hold: true, direction, title };
+}
 
 /**
- * Meldet der Bus nicht, ob die Rampe draußen ist, merkt sich das Plugin, was es zuletzt geschickt
- * hat. So kann eine Taste trotzdem beide Richtungen.
+ * Meldet der Bus die Stellung nicht, merkt sich das Plugin, was es zuletzt geschickt hat. So kann
+ * eine Taste trotzdem beide Richtungen.
  */
-export class RampMemory {
+export class ToggleMemory {
+	#kind: Toggled;
 	#vehicle: string | undefined;
-	#out = false;
+	#active = false;
 
-	apply(controls: Controls | undefined, vehicle: string): void {
-		if (vehicle !== this.#vehicle) this.#out = false;
-		this.#vehicle = vehicle;
-		const toggle = controls?.ramp?.toggle;
-		if (toggle && toggle.on === undefined) controls.ramp!.toggle = rampStep(!this.#out);
+	constructor(kind: Toggled) {
+		this.#kind = kind;
 	}
 
-	/** Eine Rampentaste wurde betätigt. */
+	apply(controls: Controls | undefined, vehicle: string): void {
+		if (vehicle !== this.#vehicle) this.#active = false;
+		this.#vehicle = vehicle;
+		const group = controls?.[this.#kind];
+		if (group?.toggle && group.toggle.on === undefined) group.toggle = step(this.#kind, this.#active);
+	}
+
+	/** Eine Taste für diese Funktion wurde betätigt. */
 	moved(event: string): void {
-		this.#out = event === "ElectricRampOut";
+		const [start, back] = STEPS[this.#kind];
+		if (event === start.event || event === back.event) this.#active = event === start.event;
 	}
 }
 
@@ -196,9 +213,13 @@ function readComfort(raw: RawVehicle, buttons: Button[], actions: Set<string>, c
 	const auto = buttons.find(({ name }) => /auto(matic)? ?kneeling/i.test(name));
 	// Im eCitaro heißt die Aktion dazu „Pedestrians“, deshalb zählt der Name des Schalters.
 	const autoEvent = auto?.actions.find((name) => name !== "None");
+	const lowered = lit(raw, /^ledkneeling$/, 0.5) ?? low;
+	const down = single("KneelDown", lowered);
+	const up = single("KneelUp", lowered);
 	const kneel = group({
-		down: single("KneelDown", lit(raw, /^ledkneeling$/, 0.5) ?? low),
-		up: single("KneelUp", low),
+		toggle: down && up ? step("kneel", lowered === true, lowered) : undefined,
+		down,
+		up,
 		// Im eCitaro meldet der Schalter genau das Gegenteil, die Lampe stimmt.
 		auto: autoEvent ? held([autoEvent], lit(raw, /^buttonlightautomatickneeling$/, 0.5) ?? switched(auto)) : undefined,
 	});
@@ -210,7 +231,7 @@ function readComfort(raw: RawVehicle, buttons: Button[], actions: Set<string>, c
 	const extended = lit(raw, /^buttonlightwheelchairrampstate$/) === undefined ? undefined : entries(raw.AllLamps).some(
 		([name, value]) => /wheelchairramp state ?1$/i.test(name) && (number(value) ?? 0) > 0.5,
 	);
-	const ramp = group({ toggle: out && back ? rampStep(!extended, extended) : undefined, out, in: back });
+	const ramp = group({ toggle: out && back ? step("ramp", extended === true, extended) : undefined, out, in: back });
 	if (ramp) controls.ramp = ramp;
 
 	const lamps = lit(raw, /^(interiorlights(dimmed|bright)?|passengerlights(left|right)?|lightinterior(lower|upper)deck|interior(front|rear))$/);

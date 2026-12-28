@@ -2,6 +2,10 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.13.0
+
+- Eine Taste senkt den Bus ab und hebt ihn wieder an. „Nur absenken“ und „Nur anheben“ lassen sich an der Taste wählen.
+
 ## 0.12.0
 
 - Im Mercedes eCitaro zeigen die Tasten „Absenken“ und „Anheben“, ob der Bus unten oder oben ist. Das Plugin liest das am Federweg ab.

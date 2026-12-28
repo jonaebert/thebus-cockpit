@@ -1,5 +1,5 @@
 // Fragt die Telemetrie-Schnittstelle von The Bus ab, solange mindestens eine Taste sichtbar ist.
-import { doorNumber, readControls, select, RampMemory, WingMemory, type Choice, type ControlKind, type Controls } from "./controls.ts";
+import { doorNumber, readControls, select, ToggleMemory, WingMemory, type Choice, type ControlKind, type Controls } from "./controls.ts";
 import { pickVehicle, readBus, type Bus, type RawVehicle } from "./bus.ts";
 import { navigate, Roadmap, type Navi, type Point, type RawRoadmap, type RawRoute } from "./navi.ts";
 import { parsePosition, TripTracker, type GameState, type RawMission, type RawPlayer, type RawWorld, type Snapshot } from "./trip.ts";
@@ -36,7 +36,8 @@ export class Telemetry {
 	#onChange: (connection: Connection) => void;
 	#tracker = new TripTracker();
 	#wings = new WingMemory();
-	#ramp = new RampMemory();
+	#ramp = new ToggleMemory("ramp");
+	#kneel = new ToggleMemory("kneel");
 	#timer: NodeJS.Timeout | undefined;
 	#active = false;
 	#polling = false;
@@ -71,7 +72,8 @@ export class Telemetry {
 		this.#generation++;
 		this.#tracker = new TripTracker();
 		this.#wings = new WingMemory();
-		this.#ramp = new RampMemory();
+		this.#ramp = new ToggleMemory("ramp");
+		this.#kneel = new ToggleMemory("kneel");
 		this.#failures = 0;
 		this.#forgetRoadmap();
 		this.current = { online: false };
@@ -133,6 +135,7 @@ export class Telemetry {
 		// („Current“ taugt nicht als Ersatz, dort führt das Spiel keine Aktionen aus.)
 		if (!id || (await current()) !== id) return { outcome: "failed" };
 		this.#ramp.apply(controls, id);
+		this.#kneel.apply(controls, id);
 		const target = select(controls, kind, choice);
 		events.push(...(target?.events ?? []));
 		const vehicle = encodeURIComponent(id);
@@ -169,6 +172,7 @@ export class Telemetry {
 				return { outcome: "failed" };
 			}
 			if (kind === "ramp") this.#ramp.moved(events[0]!);
+			if (kind === "kneel") this.#kneel.moved(events[0]!);
 			refresh();
 			let released: Promise<unknown> | undefined;
 			const release = () => {
@@ -231,6 +235,7 @@ export class Telemetry {
 					connection.controls = readControls(vehicle);
 					this.#wings.apply(connection.controls, id);
 					this.#ramp.apply(connection.controls, id);
+					this.#kneel.apply(connection.controls, id);
 				}
 				if (this.#wantsNavi) connection.navi = this.#navigate(state, route, address);
 			}

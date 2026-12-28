@@ -20,7 +20,7 @@ const comfort = (change) => {
 	const all = (...names) => Object.fromEntries(names.map((name) => [name, control]));
 	return {
 		online: true,
-		controls: { doors: [], kneel: all("down", "up", "auto"), ramp: all("toggle", "out", "in"), light: all("toggle", "dim", "bright"), driverlight: control },
+		controls: { doors: [], kneel: all("toggle", "down", "up", "auto"), ramp: all("toggle", "out", "in"), light: all("toggle", "dim", "bright"), driverlight: control },
 	};
 };
 const controls = (change) => {

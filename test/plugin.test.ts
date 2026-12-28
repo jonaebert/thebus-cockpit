@@ -232,7 +232,7 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	vehicle.Buttons = [{ Name: "Kneeling", State: "Primary", Actions: ["KneelDown", "KneelUp", "None"] }];
 	const kneel = ["sendeventpress", "sendeventrelease"].map((call) => `/vehicles/BP_Bus_C_1/${call}?event=KneelDown`);
 	for (const call of kneel) answers[call] = "Success";
-	send("willAppear", "kneel");
+	send("willAppear", "kneel", { kneel: "down" });
 	send("keyDown", "kneel");
 	await pressed(9);
 	send("keyUp", "kneel");
