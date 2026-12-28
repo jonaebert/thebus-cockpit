@@ -52,7 +52,10 @@ export class SettingsPage {
 				defaultAddress: DEFAULT_ADDRESS,
 				delayAt: this.#hooks.settings().delayAt ?? "now",
 				connection: withoutMap(this.#telemetry.current),
-				raw: this.#telemetry.raw,
+				raw: {
+					...this.#telemetry.raw,
+					...(this.#telemetry.lastAction && { lastAction: this.#telemetry.lastAction }),
+				},
 			};
 		}
 		if (question.request === "saveDelayAt") {

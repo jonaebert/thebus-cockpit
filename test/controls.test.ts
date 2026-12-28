@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { pickVehicle } from "../src/bus.ts";
+import { readControls } from "../src/controls.ts";
+
+const button = (Name: string, State: string, ...Actions: string[]) => ({ Name, State, Actions });
+const door = (Name: string, Open = "false") => ({ Name, Open });
+const read = (raw: object) => readControls(pickVehicle({ Speed: 0, ...raw }))!;
+
+test("Türen: Namen und Reihenfolge je Bus, offen als Text", () => {
+	const { doors } = read({
+		Doors: [door("Door Front", "true"), door("Door Fourth"), door("Door Third"), door("Door Second")],
+		Buttons: [
+			button("Door 1", "false", "DoorFrontOpenClose"), button("Door 2", "false", "MiddleDoorOpenClose"),
+			button("Door 3", "false", "RearDoorOpenClose"), button("Door 4", "false", "FourthDoorOpenClose"),
+		],
+	});
+	assert.deepEqual(doors, [
+		{ on: true, events: ["DoorFrontOpenClose"] },
+		{ on: false, events: ["MiddleDoorOpenClose"] },
+		{ on: false, events: ["RearDoorOpenClose"] },
+		{ on: false, events: ["FourthDoorOpenClose"] },
+	]);
+});
+
+test("Türen: ohne Schalter nur Anzeige, ohne Tür nichts", () => {
+	// Wie im MAN: nur die vordere Tür hat eine Aktion.
+	const man = read({
+		Doors: [door("Door Front"), door("Door Rear"), door("Door Middle")],
+		Buttons: [button("First Door", "false", "DoorFrontOpenCloseButton")],
+	});
+	assert.deepEqual(man.doors, [{ on: false, events: ["DoorFrontOpenCloseButton"] }, { on: false, events: [] }, { on: false, events: [] }, undefined]);
+	// Zweitürer mit Schalter für eine Tür, die es nicht gibt.
+	const short = read({ Doors: [door("Door Front"), door("Door Middle")], Buttons: [button("Door 3", "false", "DoorRearOpenClose")] });
+	assert.equal(short.doors[2], undefined);
+});
+
+test("Bremsen und Warnblinker", () => {
+	const controls = read({
+		fixingBrake: "true", WarningLights: false,
+		AllLamps: { "LED BusStopBrake": 1, "Bus Stop Brake Emergency Release": 0 },
+		Buttons: [
+			button("ParkingBrake", "Primary", "FixingBrake"), button("BusStopBrake", "false", "StopBrakeOnOff"),
+			button("WarningLights", "Primary", "ToggleWarningLights", "None"),
+		],
+	});
+	assert.deepEqual(controls.parkbrake, { on: true, events: ["FixingBrake"] });
+	assert.deepEqual(controls.stopbrake, { on: true, events: ["StopBrakeOnOff"] });
+	assert.deepEqual(controls.warning, { on: false, events: ["ToggleWarningLights"] });
+	assert.equal(controls.clearance, undefined);
+});
+
+test("Haltestellenbremse mit getrennten Aktionen für an und aus", () => {
+	const man = (State: string) => read({ Buttons: [button("Bus Stop Brake", State, "BusStopBrakeOn", "BusStopBrakeOff")] }).stopbrake;
+	assert.deepEqual(man("Primary"), { on: false, events: ["BusStopBrakeOn"] });
+	assert.deepEqual(man("Secondary"), { on: true, events: ["BusStopBrakeOff"] });
+});
+
+test("Haltestellenbremse nur mit Lampe, wie im Scania", () => {
+	assert.deepEqual(read({ AllLamps: { LedStopBrake: 0 } }).stopbrake, { on: false, events: ["StopBrakeOnOff"] });
+});
+
+test("Blinker: Hebel in Rasten oder direkte Aktionen", () => {
+	const stalk = (IndicatorState: number) => read({ IndicatorState, Buttons: [button("Indicator", "Primary", "IndicatorDown", "IndicatorUp", "None")] });
+	assert.deepEqual(stalk(0).left, { on: false, events: ["IndicatorDown"] });
+	assert.deepEqual(stalk(0).right, { on: false, events: ["IndicatorUp"] });
+	assert.deepEqual(stalk(-1).left, { on: true, events: ["IndicatorUp"] });
+	assert.deepEqual(stalk(-1).right, { on: false, events: ["IndicatorUp", "IndicatorUp"] });
+	assert.deepEqual(stalk(1).left, { on: false, events: ["IndicatorDown", "IndicatorDown"] });
+	const direct = (IndicatorState: number) =>
+		read({ IndicatorState, Buttons: [button("Indicator", "Primary", "SetIndicatorOff", "SetIndicatorDown", "SetIndicatorUp")] });
+	assert.deepEqual(direct(1).left, { on: false, events: ["SetIndicatorDown"] });
+	assert.deepEqual(direct(1).right, { on: true, events: ["SetIndicatorOff"] });
+});

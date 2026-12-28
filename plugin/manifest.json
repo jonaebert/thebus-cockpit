@@ -4,7 +4,7 @@
 	"Name": "Cockpit für The Bus",
 	"Version": "0.0.0.0",
 	"Author": "Jona Ebert",
-	"Description": "Fahrplan und Navi aus The Bus live auf deinen Tasten: Verspätung, nächster Halt, Abfahrt, Spielzeit, Ziel, Navi, Tempolimit und Haltewunsch.",
+	"Description": "The Bus auf deinen Tasten: Fahrplan, Navi, Tempolimit und Haltewunsch ablesen, Türen, Bremsen und Blinker bedienen.",
 	"URL": "https://github.com/jonaebert/thebus-cockpit",
 	"Icon": "images/plugin",
 	"Category": "The Bus",
@@ -82,6 +82,62 @@
 			"Icon": "images/request",
 			"Controllers": ["Keypad"],
 			"States": [{ "Image": "images/request-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.door",
+			"Name": "Tür",
+			"Tooltip": "Öffnet oder schließt eine Tür und zeigt, ob sie offen ist.",
+			"Icon": "images/door",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/door-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.clearance",
+			"Name": "Türfreigabe",
+			"Tooltip": "Schaltet die Türfreigabe für die Fahrgäste.",
+			"Icon": "images/clearance",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/clearance-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.parkbrake",
+			"Name": "Feststellbremse",
+			"Tooltip": "Zieht die Feststellbremse an oder löst sie.",
+			"Icon": "images/parkbrake",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/parkbrake-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.stopbrake",
+			"Name": "Haltestellenbremse",
+			"Tooltip": "Schaltet die Haltestellenbremse.",
+			"Icon": "images/stopbrake",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/stopbrake-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.left",
+			"Name": "Blinker links",
+			"Tooltip": "Schaltet den linken Blinker.",
+			"Icon": "images/left",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/left-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.right",
+			"Name": "Blinker rechts",
+			"Tooltip": "Schaltet den rechten Blinker.",
+			"Icon": "images/right",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/right-key", "ShowTitle": false }]
+		},
+		{
+			"UUID": "de.jonaebert.thebus.warning",
+			"Name": "Warnblinker",
+			"Tooltip": "Schaltet den Warnblinker.",
+			"Icon": "images/warning",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/warning-key", "ShowTitle": false }]
 		}
 	]
 }

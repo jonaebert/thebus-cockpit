@@ -15,6 +15,11 @@ const navi = {
 	turn: { direction: "right", metres: 70 },
 	stop: { at: [60, 78], metres: 130 },
 };
+const controls = (change) => {
+	const control = { events: ["Aktion"], ...change };
+	const all = Object.fromEntries(["clearance", "parkbrake", "stopbrake", "left", "right", "warning"].map((kind) => [kind, control]));
+	return { online: true, controls: { ...all, doors: [control, control, control, control] } };
+};
 const tiles = [
 	["delay", game()],
 	["delay", game({ delay: 25 })],
@@ -36,6 +41,16 @@ const tiles = [
 	["request", { online: true, bus: { stopRequest: "stop" } }],
 	["request", { online: true, bus: { stopRequest: "wheelchair" } }],
 	["delay", { online: false }],
+	["door", controls({ on: true })],
+	["door", controls({ on: false }), { door: 2 }],
+	["clearance", controls({ on: true })],
+	["parkbrake", controls({ on: true })],
+	["stopbrake", controls({ on: true })],
+	["left", controls({ on: true })],
+	["right", controls({ on: false })],
+	["warning", controls({ on: true })],
+	["door", controls({ on: false, events: [] }), { door: 3 }],
+	["door", { online: true, controls: { doors: [] } }, { door: 4 }],
 ];
 const columns = 5, size = 144, gap = 16;
 const width = columns * (size + gap) + gap;

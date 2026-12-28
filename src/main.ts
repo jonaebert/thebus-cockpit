@@ -1,10 +1,11 @@
 // Einstiegspunkt: verbindet OpenDeck (oder die Stream-Deck-Software) mit der Telemetrie des Spiels.
 import { WebSocket } from "ws";
+import { CONTROLS, type ControlKind } from "./controls.ts";
 import { DEFAULT_ADDRESS, parseAddress, type GlobalSettings } from "./address.ts";
 import { SettingsPage } from "./settings-page.ts";
 import { openWindow } from "./settings-window.ts";
 import { Telemetry } from "./telemetry.ts";
-import { renderTile, TILES, type TileKind, type TileSettings } from "./tiles.ts";
+import { doorNumber, renderTile, TILES, type TileKind, type TileSettings } from "./tiles.ts";
 
 const ACTION_PREFIX = "de.jonaebert.thebus.";
 
@@ -39,7 +40,7 @@ const telemetry = new Telemetry(DEFAULT_ADDRESS, () => keys.forEach((key, contex
 const updateActivity = () => {
 	const shown = new Set([...keys.values()].map((key) => key.kind));
 	telemetry.setNavi(shown.has("navi"));
-	telemetry.setBus(shown.has("speed") || shown.has("request"));
+	telemetry.setBus(shown.has("speed") || shown.has("request") || CONTROLS.some((kind) => shown.has(kind)));
 	telemetry.setActive(keys.size > 0 || settingsPage.isOpen);
 };
 const settingsPage = new SettingsPage(telemetry, {
@@ -76,6 +77,14 @@ function draw(context: string, key: Key): void {
 	socket.send(JSON.stringify({ event: "setImage", context, payload: { image, target: 0 } }));
 }
 
+const isControl = (kind: TileKind): kind is ControlKind => (CONTROLS as readonly string[]).includes(kind);
+
+async function press(context: string, key: Key): Promise<void> {
+	if (!isControl(key.kind)) return;
+	if (await telemetry.act(key.kind, doorNumber(key.settings))) return;
+	socket.send(JSON.stringify({ event: "showAlert", context }));
+}
+
 function handle(message: DeckEvent): void {
 	const { event, context, action = "" } = message;
 	if (event === "didReceiveGlobalSettings") {
@@ -93,6 +102,10 @@ function handle(message: DeckEvent): void {
 		};
 		if (message.payload?.request !== "openWindow") return reply(settingsPage.ask(message.payload ?? {}));
 		return void showWindow().then(({ opened }) => reply({ opened }), () => reply({ opened: false }));
+	}
+	if (event === "keyDown") {
+		const key = keys.get(context);
+		return void (key && press(context, key));
 	}
 	if (event === "willAppear") {
 		const kind = action.slice(ACTION_PREFIX.length);

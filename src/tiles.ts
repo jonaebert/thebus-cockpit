@@ -2,6 +2,7 @@
 // unten eine „Strecke“, die denselben Wert als Position zeigt.
 import type { DelayAt } from "./address.ts";
 import type { Bus } from "./bus.ts";
+import { CONTROLS, type Control, type ControlKind, type Controls } from "./controls.ts";
 import type { Navi, NaviView, Point } from "./navi.ts";
 import type { Connection } from "./telemetry.ts";
 import { drawText, fitBlock, fitLine, measure } from "./text.ts";
@@ -16,6 +17,13 @@ export const TILES = {
 	navi: "Navi",
 	speed: "Tempo",
 	request: "Haltewunsch",
+	door: "Tür",
+	clearance: "Türfreigabe",
+	parkbrake: "Feststellbremse",
+	stopbrake: "Haltebremse",
+	left: "Blinker links",
+	right: "Blinker rechts",
+	warning: "Warnblinker",
 } as const;
 export type TileKind = keyof typeof TILES;
 
@@ -24,6 +32,13 @@ export interface TileSettings {
 	tolerance?: number | string;
 	/** „minutes“ blendet die Sekunden aus. */
 	format?: "seconds" | "minutes";
+	/** Welche Tür die Taste „Tür“ bedient, 1 bis 4. */
+	door?: number | string;
+}
+
+export function doorNumber(settings: TileSettings): number {
+	const door = Number(settings.door ?? 1);
+	return [1, 2, 3, 4].includes(door) ? door : 1;
 }
 
 export const COLOR = {
@@ -112,8 +127,8 @@ function frame(body: string): string {
 	);
 }
 
-function idle(kind: TileKind, message: string): string {
-	return frame(label(TILES[kind], COLOR.muted) + name(message, COLOR.muted) + line(START, END, COLOR.track, "0.1 13.61"));
+function idle(kind: TileKind, message: string, title: string = TILES[kind]): string {
+	return frame(label(title, COLOR.muted) + name(message, COLOR.muted) + line(START, END, COLOR.track, "0.1 13.61"));
 }
 
 function delayTile(trip: Trip, settings: TileSettings): string {
@@ -274,6 +289,64 @@ function requestTile({ stopRequest }: Bus): string {
 	);
 }
 
+const stroke = (d: string, color: string, width = 7) =>
+	`<path d="${d}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const circle = (r: number, color: string) => `<circle cx="72" cy="75" r="${r}" stroke="${color}" stroke-width="6"/>`;
+/** Bremsentrommel mit Backen links und rechts, wie im Armaturenbrett. */
+const brake = (color: string, letter: string) =>
+	circle(22, color) +
+	stroke("M38 55Q24 75 38 95M106 55Q120 75 106 95", color, 6) +
+	drawText(letter, 72 - measure(letter, "display", 30) / 2, 86, { face: "display", size: 30, fill: color });
+
+/** Zwei Türflügel im Rahmen. Offen stehen sie an den Seiten. */
+function doorSymbol(open: boolean, color: string): string {
+	const leaf = (x: number, width: number) => `<rect x="${x}" y="49" width="${width}" height="50" rx="3" fill="${color}"/>`;
+	return stroke("M40 101V47H104V101", color, 6) + (open ? leaf(46, 9) + leaf(89, 9) : leaf(47, 23) + leaf(74, 23));
+}
+
+const arrow = (color: string) =>
+	`<path d="M28 75L68 46V61H112V89H68V104Z" fill="${color}" stroke="${color}" stroke-width="6" stroke-linejoin="round"/>`;
+
+interface Look {
+	/** Farbe, solange die Funktion an ist. */
+	color: string;
+	symbol(on: boolean, color: string): string;
+}
+
+const LOOKS: Record<ControlKind, Look> = {
+	door: { color: COLOR.route, symbol: doorSymbol },
+	clearance: {
+		color: COLOR.onTime,
+		symbol: (on, color) => doorSymbol(false, color) + (on ? stroke("M58 74L68 84L88 62", COLOR.background) : ""),
+	},
+	parkbrake: { color: COLOR.late, symbol: (_, color) => brake(color, "P") },
+	stopbrake: { color: COLOR.route, symbol: (_, color) => brake(color, "H") },
+	left: { color: COLOR.onTime, symbol: (_, color) => arrow(color) },
+	right: { color: COLOR.onTime, symbol: (_, color) => `<g transform="translate(144) scale(-1 1)">${arrow(color)}</g>` },
+	warning: {
+		color: COLOR.late,
+		symbol: (_, color) => stroke("M72 47L107 101H37Z", color, 9) + stroke("M72 68V82M72 91V91.1", color),
+	},
+};
+
+/** Ein gestrichelter Strich unten heißt: Diese Taste kann hier nur anzeigen. */
+function controlTile(kind: ControlKind, controls: Controls, settings: TileSettings): string {
+	const door = doorNumber(settings);
+	const title = kind === "door" ? `${TILES.door} ${door}` : TILES[kind];
+	const control: Control | undefined = kind === "door" ? controls.doors[door - 1] : controls[kind];
+	if (!control) return idle(kind, "Nicht in diesem Bus", title);
+	const { color, symbol } = LOOKS[kind];
+	const on = control.on === true;
+	// Ohne gemeldeten Zustand bleibt das Symbol weiß, damit es nicht wie „aus“ wirkt.
+	const fill = on ? color : control.on === false ? COLOR.muted : COLOR.value;
+	const word = kind === "door" && control.on !== undefined ? (on ? "offen" : "zu") : "";
+	return frame(
+		(word ? header(title, word, fill) : label(title, on ? color : COLOR.label)) +
+			symbol(on, fill) +
+			line(START, END, on ? color : COLOR.track, control.events.length ? "" : "0.1 13.61"),
+	);
+}
+
 const NAVI_MESSAGES: Record<Exclude<Navi["state"], "live">, string> = {
 	loading: "Karte lädt",
 	none: "Keine Route",
@@ -283,6 +356,11 @@ const NAVI_MESSAGES: Record<Exclude<Navi["state"], "live">, string> = {
 export function renderTile(kind: TileKind, connection: Connection, settings: TileSettings = {}, delayAt: DelayAt = "now"): string {
 	if (!connection.online) return idle(kind, "Spiel nicht verbunden");
 	if (kind === "clock") return connection.clock === undefined ? idle(kind, "Keine Daten") : clockTile(connection.clock);
+	if ((CONTROLS as readonly string[]).includes(kind)) {
+		const title = kind === "door" ? `${TILES.door} ${doorNumber(settings)}` : TILES[kind];
+		if (!connection.controls) return idle(kind, "Kein Bus", title);
+		return controlTile(kind as ControlKind, connection.controls, settings);
+	}
 	if (kind === "speed" || kind === "request") {
 		if (!connection.bus) return idle(kind, "Kein Bus");
 		return kind === "speed" ? speedTile(connection.bus) : requestTile(connection.bus);
@@ -290,7 +368,7 @@ export function renderTile(kind: TileKind, connection: Connection, settings: Til
 	if (!connection.trip) return idle(kind, "Keine Fahrt");
 	const { delay, delayAtArrival } = connection.trip;
 	const trip = { ...connection.trip, delay: delayAt === "arrival" ? delayAtArrival : delay };
-	switch (kind) {
+	switch (kind as "delay" | "stop" | "departure" | "destination" | "navi") {
 		case "delay":
 			return delayTile(trip, settings);
 		case "stop":

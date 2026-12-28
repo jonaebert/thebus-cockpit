@@ -1,6 +1,6 @@
 # Cockpit für The Bus
 
-Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein Stream Deck. Das Plugin ist noch eine **Beta** (Version 0.x). Aktuell zeigen die Tasten live Fahrplan, Navi, Tempo und Haltewunsch, die Bedienung des Busses ist [in Arbeit](https://github.com/jonaebert/thebus-cockpit/milestones).
+Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein Stream Deck. Das Plugin ist noch eine **Beta** (Version 0.x). Die Tasten zeigen live Fahrplan, Navi, Tempo und Haltewunsch und bedienen Türen, Bremsen und Blinker.
 
 > [!NOTE]
 > **Mit KI erstellt:** Code, Gestaltung und Texte dieses Plugins hat Claude (Anthropic) nach Vorgaben von Jona Ebert geschrieben. Jona testet die Versionen im Spiel. Das Plugin ist inoffiziell und stammt nicht von TML-Studios oder Elgato.
@@ -25,6 +25,19 @@ Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein St
 | **Navi** | Karte in Fahrtrichtung mit Route, nächster Abbiegung oder nächstem Halt und der Entfernung dorthin | entfällt |
 | **Tempo** | Geschwindigkeit in km/h und das aktuelle Tempolimit als Schild. Ab 3 km/h zu viel wird die Anzeige rot. | Tempo im Verhältnis zum Limit |
 | **Haltewunsch** | Leuchtet rot, sobald jemand aussteigen möchte, und blau mit Rollstuhlzeichen, wenn der Bus einen Rollstuhlwunsch meldet | leuchtet mit |
+
+### Bedienen
+
+| Taste | Beim Drücken | Leuchtet, wenn |
+|---|---|---|
+| **Tür** (1 bis 4, an der Taste wählbar) | öffnet oder schließt die Tür | die Tür offen ist |
+| **Türfreigabe** | schaltet die Freigabe um | die Freigabe an ist |
+| **Feststellbremse** | zieht an oder löst | die Bremse angezogen ist |
+| **Haltestellenbremse** | schaltet die Bremse um | die Bremse hält |
+| **Blinker links / rechts** | schaltet den Blinker, erneut gedrückt wieder aus | der Blinker an ist |
+| **Warnblinker** | schaltet um | der Warnblinker an ist |
+
+Jeder Bus benennt seine Schalter anders, deshalb richtet sich das Plugin nach dem Bus, den du gerade fährst. **„Nicht in diesem Bus“** heißt, er hat die Funktion nicht. Ein **gestrichelter Strich** unten heißt, die Taste kann in diesem Bus nur anzeigen. Die Bedienung ist noch **nicht im Spiel getestet**.
 
 Bei **Verspätung** kannst du einstellen, ab welcher Abweichung der Bus nicht mehr als pünktlich gilt und ob Sekunden angezeigt werden.
 
@@ -73,7 +86,7 @@ The Bus meldet das Straßennetz und die Fahrspuren deiner Route, aber keine Abbi
 
 ## Wie es weitergeht
 
-Geplant sind vor allem Tasten, die den Bus bedienen, etwa für Türen, Bremsen und Blinker. Der Stand steht bei den [Meilensteinen](https://github.com/jonaebert/thebus-cockpit/milestones).
+Geplant sind weitere Tasten, etwa für Kneeling, Licht, Scheibenwischer und Motor. Der Stand steht bei den [Meilensteinen](https://github.com/jonaebert/thebus-cockpit/milestones).
 
 ## Stand der Tests
 
@@ -96,6 +109,7 @@ npm run preview  # erneuert docs/vorschau.png
 | `src/telemetry.ts` | Abfrage des Spiels |
 | `src/navi.ts` | Karte und Abbiegungen |
 | `src/bus.ts` | Tempo, Tempolimit und Haltewunsch |
+| `src/controls.ts` | Zustände und Aktionen der Bedientasten |
 | `src/tiles.ts` | Gestaltung der Tasten |
 | `src/address.ts` | Prüfung der Telemetrie-Adresse |
 | `plugin/inspector/` | Einstellungen der Tasten |

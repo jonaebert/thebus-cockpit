@@ -1,13 +1,18 @@
 // Fragt die Telemetrie-Schnittstelle von The Bus ab, solange mindestens eine Taste sichtbar ist.
+import { readControls, type ControlKind, type Controls } from "./controls.ts";
 import { pickVehicle, readBus, type Bus, type RawVehicle } from "./bus.ts";
 import { navigate, Roadmap, type Navi, type Point, type RawRoadmap, type RawRoute } from "./navi.ts";
 import { parsePosition, TripTracker, type GameState, type RawMission, type RawPlayer, type RawWorld, type Snapshot } from "./trip.ts";
 
-export type Connection = { online: false } | ({ online: true; navi?: Navi; bus?: Bus } & GameState);
+export type Connection = { online: false } | ({ online: true; navi?: Navi; bus?: Bus; controls?: Controls } & GameState);
 
 const POLL_EVERY = 1000;
 const TIMEOUT = 2500;
 /** Das Straßennetz ist mehrere Megabyte groß. */
+/** Zeit zwischen zwei Aktionen, damit das Spiel jede einzeln annimmt. */
+const BETWEEN_EVENTS = 200;
+/** So kurz nach einem Tastendruck wird der neue Zustand abgefragt. */
+const REFRESH_AFTER = 250;
 const ROADMAP_TIMEOUT = 20_000;
 const ROADMAP_RETRY = 15_000;
 /** So viele Fehlversuche in Folge werden überbrückt, z. B. während eines Ladebildschirms. */
@@ -22,6 +27,10 @@ export class Telemetry {
 	#timer: NodeJS.Timeout | undefined;
 	#active = false;
 	#polling = false;
+	/** Tastendrücke laufen nacheinander, damit jeder vom neuen Zustand ausgeht. */
+	#actions: Promise<unknown> = Promise.resolve();
+	/** Letzter Tastendruck, für die Diagnose. */
+	lastAction: { control: string; events: string[]; answers: string[] } | undefined;
 	#failures = 0;
 	current: Connection = { online: false };
 	/** Letzte Rohdaten des Spiels, für die Diagnose auf der Einstellungsseite. */
@@ -78,6 +87,34 @@ export class Telemetry {
 		}
 	}
 
+	/** Betätigt eine Funktion im gefahrenen Bus. `false`, wenn nichts gesendet werden konnte. */
+	act(kind: ControlKind, door = 1): Promise<boolean> {
+		const run = this.#actions.then(() => this.#send(kind, door).catch(() => false));
+		this.#actions = run;
+		return run;
+	}
+
+	async #send(kind: ControlKind, door: number): Promise<boolean> {
+		const address = this.#address;
+		// Frisch abfragen: Seit der letzten Abfrage kann sich der Zustand oder der Bus geändert haben.
+		const controls = readControls(pickVehicle(await this.#get<RawVehicle>(address, "vehicles/Current")));
+		const control = kind === "door" ? controls?.doors[door - 1] : controls?.[kind];
+		const player = await this.#get<RawPlayer & { CurrentVehicle?: unknown }>(address, "player");
+		const vehicle = encodeURIComponent(String(player?.CurrentVehicle || "Current"));
+		const events = control?.events ?? [];
+		const answers: string[] = [];
+		this.lastAction = { control: kind === "door" ? `door ${door}` : kind, events, answers };
+		for (const [i, event] of events.entries()) {
+			if (i > 0) await new Promise((resolve) => setTimeout(resolve, BETWEEN_EVENTS));
+			const url = `http://${address}/vehicles/${vehicle}/sendevent?event=${encodeURIComponent(event)}`;
+			const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) });
+			answers.push(`${response.status} ${(await response.text()).slice(0, 200)}`);
+			if (!response.ok) return false;
+		}
+		setTimeout(() => this.setActive(this.#active), REFRESH_AFTER);
+		return events.length > 0;
+	}
+
 	async #poll(): Promise<void> {
 		this.#polling = true;
 		const started = Date.now();
@@ -99,7 +136,10 @@ export class Telemetry {
 				this.raw = { world, player, mission, ...(this.#wantsBus && { vehicle }), ...(this.#wantsNavi && { route, roadmap: this.raw.roadmap }) };
 				const state = this.#tracker.update(this.raw);
 				connection = { online: true, ...state };
-				if (this.#wantsBus) connection.bus = readBus(vehicle);
+				if (this.#wantsBus) {
+					connection.bus = readBus(vehicle);
+					connection.controls = readControls(vehicle);
+				}
 				if (this.#wantsNavi) connection.navi = this.#navigate(state, route, address);
 			}
 		} catch {

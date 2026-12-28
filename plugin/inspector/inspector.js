@@ -4,7 +4,7 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, _info, actionI
 	const key = (typeof actionInfo === "string" ? JSON.parse(actionInfo) : actionInfo) ?? {};
 	let settings = key.payload?.settings ?? {};
 	const selects = [...document.querySelectorAll("select[name]")];
-	document.querySelector("#delay").hidden = !key.action?.endsWith(".delay");
+	for (const section of document.querySelectorAll("section[id]")) section.hidden = !key.action?.endsWith(`.${section.id}`);
 
 	const show = () => {
 		for (const field of selects) if (settings[field.name] !== undefined) field.value = String(settings[field.name]);

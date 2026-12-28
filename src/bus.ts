@@ -1,4 +1,4 @@
-// Liest aus den Fahrzeugdaten Tempo, Tempolimit und Haltewunsch.
+// Liest aus den Fahrzeugdaten Tempo, Tempolimit und Haltewunsch und wählt aus, was das Plugin braucht.
 
 /** Ausschnitt der Antwort auf `/vehicles/Current`. Wahrheitswerte kommen mitunter als Text. */
 export interface RawVehicle {
@@ -8,6 +8,9 @@ export interface RawVehicle {
 	Doors?: unknown;
 	AllLamps?: unknown;
 	Buttons?: unknown;
+	FixingBrake?: unknown;
+	IndicatorState?: unknown;
+	WarningLights?: unknown;
 	/** Alle Feldnamen der Antwort, nur für die Diagnose. */
 	Fields?: string[];
 }
@@ -26,8 +29,14 @@ interface RawButton {
 	State?: unknown;
 }
 
-/** Schalter rund um Rollstuhl, Rampe und Haltewunsch. Die Liste aller Schalter ist sehr lang. */
-const isRelevant = (button: RawButton | null) => /wheelchair|ramp|request/i.test(String(button?.Name));
+/** Feld ohne Rücksicht auf Groß- und Kleinschreibung. */
+export function field(object: unknown, name: string): unknown {
+	return entries(object).find(([key]) => key.toLowerCase() === name)?.[1];
+}
+
+/** Schalter, die das Plugin auswertet. Die Liste aller Schalter ist sehr lang. */
+const isRelevant = (button: unknown) =>
+	/wheelchair|ramp|request|door|brake|indicator|warning/i.test(`${String(field(button, "name"))} ${String(field(button, "actions"))}`);
 
 /**
  * Für die Diagnose genügt der Teil, den das Plugin auswertet. Die Groß- und Kleinschreibung
@@ -43,17 +52,20 @@ export function pickVehicle(raw: RawVehicle | undefined): RawVehicle | undefined
 		Doors: fields.get("doors"),
 		AllLamps: fields.get("alllamps"),
 		Buttons: fields.has("buttons") ? Object.values(fields.get("buttons") ?? {}).filter(isRelevant) : undefined,
+		FixingBrake: fields.get("fixingbrake"),
+		IndicatorState: fields.get("indicatorstate"),
+		WarningLights: fields.get("warninglights"),
 		Fields: Object.keys(raw!),
 	};
 }
 
-function number(value: unknown): number | undefined {
+export function number(value: unknown): number | undefined {
 	const parsed = typeof value === "string" && value.trim() ? Number(value) : value;
 	return typeof parsed === "number" && Number.isFinite(parsed) ? parsed : undefined;
 }
 
-const isOn = (value: unknown) => value === true || String(value).toLowerCase() === "true" || (number(value) ?? 0) > 0;
-const entries = (value: unknown) => (value && typeof value === "object" ? Object.entries(value) : []);
+export const isOn = (value: unknown) => value === true || String(value).toLowerCase() === "true" || (number(value) ?? 0) > 0;
+export const entries = (value: unknown) => (value && typeof value === "object" ? Object.entries(value) : []);
 
 /**
  * Jeder Bus nennt seine Lampe anders, zum Beispiel „LED StopRequest“, „DB Stop Request“ oder

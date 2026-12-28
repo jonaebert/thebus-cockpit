@@ -32,6 +32,13 @@ const ACTIONS = {
 	navi: stroke("M12 3l7 17-7-4-7 4z"),
 	speed: stroke("M4.5 18a9 9 0 1 1 15 0M12 13.5l4-4.5"),
 	request: `<circle cx="12" cy="12" r="8.5" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="#fff"/>`,
+	door: stroke("M5 21V3h14v18M12 3v18"),
+	clearance: stroke("M5 21V3h14v18M8.5 12.5l2.5 2.5 4.5-5.5"),
+	parkbrake: `<circle cx="12" cy="12" r="6.5" stroke="#fff" stroke-width="2"/>` + stroke("M4 6q-4 6 0 12M20 6q4 6 0 12M10.5 15V9h2a1.8 1.8 0 010 3.6h-2"),
+	stopbrake: `<circle cx="12" cy="12" r="6.5" stroke="#fff" stroke-width="2"/>` + stroke("M4 6q-4 6 0 12M20 6q4 6 0 12M10 9v6M14 9v6M10 12h4"),
+	left: stroke("M3 12l8-7v4h10v6H11v4z"),
+	right: stroke("M21 12l-8-7v4H3v6h10v4z"),
+	warning: stroke("M12 4l9 16H3zM12 10v4M12 17v.1"),
 };
 
 export function writeIcons(directory) {

@@ -87,12 +87,14 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	const openedUrls: string[] = [];
 	let saved: unknown;
 	const toInspector: unknown[] = [];
+	const alerts: string[] = [];
 	const registered = new Promise<Record<string, unknown>>((resolve) =>
 		deck.on("connection", (connection) => {
 			socket = connection;
 			connection.on("message", (data) => {
 				const message = JSON.parse(String(data));
 				if (message.event === "sendToPropertyInspector") return void toInspector.push(message);
+				if (message.event === "showAlert") return void alerts.push(message.context);
 				if (message.event === "openUrl") return void openedUrls.push(message.payload.url);
 				if (message.event === "setGlobalSettings") return void (saved = message);
 				if (message.event === "getGlobalSettings") return void (askedFor = message.context);
@@ -145,6 +147,29 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 		send("willAppear", kind);
 		await shows(kind, renderTile(kind, { ...driving, bus }));
 	}
+
+	// Bedientaste: zeigt den Zustand, sendet genau eine Aktion an den gefahrenen Bus und folgt dem Spiel.
+	const vehicle = answers["/vehicles/Current"] as Record<string, unknown>;
+	Object.assign(vehicle, { FixingBrake: "true", Buttons: [{ Name: "ParkingBrake", State: "Primary", Actions: ["FixingBrake"] }] });
+	(answers["/player"] as Record<string, unknown>).CurrentVehicle = "BP_Bus_C_1";
+	answers["/vehicles/BP_Bus_C_1/sendevent?event=FixingBrake"] = {};
+	const brake = (on: boolean) => ({ ...driving, controls: { doors: [], parkbrake: { on, events: ["FixingBrake"] } } });
+	send("willAppear", "parkbrake");
+	await shows("parkbrake", renderTile("parkbrake", brake(true)));
+	vehicle.FixingBrake = "false";
+	send("keyDown", "parkbrake");
+	await shows("parkbrake", renderTile("parkbrake", brake(false)));
+	assert.ok(asked.has("/vehicles/BP_Bus_C_1/sendevent?event=FixingBrake"));
+	assert.deepEqual(alerts, []);
+	send("willAppear", "warning");
+	await shows("warning", renderTile("warning", { ...driving, controls: { doors: [] } }));
+	send("keyDown", "warning");
+	for (const end = Date.now() + 8000; !alerts.length; await new Promise((r) => setTimeout(r, 20))) {
+		assert.ok(Date.now() < end, "Ohne passende Aktion fehlt der Hinweis");
+	}
+	assert.deepEqual(alerts, ["warning"]);
+	send("willDisappear", "parkbrake");
+	send("willDisappear", "warning");
 
 	// Eine andere Stadt braucht ein neues Straßennetz, eine Fahrt abseits der Route nicht.
 	assert.equal(roadmapRequests, 1);
@@ -240,7 +265,8 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	assert.match(await (await fetch(openedUrl)).text(), /Telemetrie-Adresse/);
 	const status = (await (await fetch(`${openedUrl}status`)).json()) as { connection: { trip: Trip }; raw: unknown };
 	assert.equal(status.connection.trip.delay, 135);
-	assert.deepEqual(status.raw, { world: answers["/world"], player: answers["/player"], mission: answers["/mission"] });
+	const lastAction = { control: "warning", events: [], answers: [] };
+	assert.deepEqual(status.raw, { world: answers["/world"], player: answers["/player"], mission: answers["/mission"], lastAction });
 	assert.equal((await fetch(new URL("/status", openedUrl))).status, 404, "ohne geheimen Pfad kein Zugriff");
 	assert.deepEqual(await (await post("kaputt!")).json(), {});
 	assert.equal(saved, undefined);
