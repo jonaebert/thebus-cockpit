@@ -43,8 +43,25 @@ test("Gesperrte Flügel im MAN mit einem Schalter für beide Seiten", () => {
 	const locked = (State: string) =>
 		read({ Doors: [door("Door Front")], Buttons: [button("Door Lock", State, "ToggleDoorLockingLeft", "ToggleDoorLockingRight")] }).doors[0]!.locked;
 	assert.equal(locked("Primary"), undefined);
-	assert.deepEqual(locked("Tertiary"), ["left"]);
-	assert.deepEqual(locked("Secondary"), ["right"]);
+	assert.deepEqual(locked("Secondary"), ["left"]);
+	assert.deepEqual(locked("Tertiary"), ["right"]);
+});
+
+test("MAN: Umschalten bei offener Tür bewegt keinen Flügel", () => {
+	const memory = new WingMemory();
+	const front = (State: string, Open: string, Progress: string) => {
+		const controls = read({
+			Doors: [{ Name: "Door Front", Open, Progress }],
+			Buttons: [button("Door Lock", State, "ToggleDoorLockingLeft", "ToggleDoorLockingRight")],
+		});
+		memory.apply(controls, "man");
+		return controls.doors[0]!;
+	};
+	front("Tertiary", "false", "0.0");
+	// Rechts gesperrt: Beim Öffnen und danach steht nur der linke Flügel offen.
+	for (const [state, progress] of [["Tertiary", "0.24"], ["Tertiary", "0.5"], ["Primary", "0.5"], ["Secondary", "0.5"]] as const) {
+		assert.deepEqual(front(state, "true", progress).wings, ["left"], `${state} ${progress}`);
+	}
 });
 
 test("Sperren bei offener Tür bewegt keinen Flügel", () => {

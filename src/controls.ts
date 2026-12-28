@@ -93,8 +93,8 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 	// einem Schalter bleiben außen vor, weil nicht belegt ist, welcher Wert welche Seite meint.
 	const lockAction = (wing: Wing) => (wing === "left" ? "LockLeftDoor" : "LockRightDoor");
 	const combined = buttonWith("ToggleDoorLockingLeft");
-	// Die Zuordnung der Stellungen beim MAN ist vom Solaris übernommen.
-	const position = { left: "tertiary", right: "secondary" };
+	// Im Spiel bestätigt: Beim MAN heißt „Secondary“ links und „Tertiary“ rechts gesperrt.
+	const position = { left: "secondary", right: "tertiary" };
 	const locked = WINGS.filter((wing) => switched(buttonWith(lockAction(wing))) || combined?.state === position[wing]);
 	const front = controls.doors[0];
 	if (front && locked.length) front.locked = locked;

@@ -2,9 +2,13 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.6.1
+
+- MAN: Links und rechts gesperrt waren vertauscht.
+
 ## 0.6.0
 
-- Tür 1 zeigt gesperrte Flügel auch im MAN. Welche Stellung welche Seite ist, muss noch im Spiel bestätigt werden.
+- Tür 1 zeigt gesperrte Flügel auch im MAN.
 
 ## 0.5.4
 
