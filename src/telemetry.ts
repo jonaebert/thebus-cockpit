@@ -145,7 +145,12 @@ export class Telemetry {
 		const level = this.raw.world?.Levelname;
 		const raw = await this.#get<RawRoadmap>(address, "GeoJsonRoadmap", ROADMAP_TIMEOUT).catch(() => undefined);
 		if (generation !== this.#generation) return;
-		const roadmap = new Roadmap(raw);
+		let roadmap = new Roadmap(undefined);
+		try {
+			roadmap = new Roadmap(raw);
+		} catch {
+			// Unlesbare Daten zählen wie ein leeres Straßennetz.
+		}
 		// Für die Diagnose genügen Umfang und ein Beispiel.
 		this.raw.roadmap = { lanes: roadmap.size, example: raw?.features?.[0] };
 		if (roadmap.size > 0) [this.#roadmap, this.#roadmapLevel] = [roadmap, level];

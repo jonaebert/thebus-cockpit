@@ -2,6 +2,11 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.2.6
+
+- OpenDeck zeigt die Version mit drei Stellen
+- Unlesbare Kartendaten werden vollständig abgefangen
+
 ## 0.2.5
 
 - Navi lädt nach einem Wechsel der Stadt sofort das neue Straßennetz und belastet das Spiel abseits der Route nicht mehr mit wiederholten Abfragen

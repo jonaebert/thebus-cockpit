@@ -16,6 +16,12 @@ import type { Trip } from "../src/trip.ts";
 
 const FOLDER = fileURLToPath(new URL("../build/de.jonaebert.thebus.sdPlugin", import.meta.url));
 
+test("Version: vier Stellen für Elgato, drei für OpenDeck", () => {
+	const version = (file: string) => (JSON.parse(readFileSync(join(FOLDER, file), "utf8")) as { Version: string }).Version;
+	assert.match(version("manifest.json"), /^\d+\.\d+\.\d+\.0$/);
+	assert.equal(`${version("manifest.linux.json")}.0`, version("manifest.json"));
+});
+
 test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { timeout: 40_000 }, async (t) => {
 	let requests = 0;
 	let roadmapRequests = 0;

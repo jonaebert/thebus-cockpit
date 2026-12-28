@@ -11,6 +11,7 @@ const manifest = JSON.parse(readFileSync(join(root, "plugin/manifest.json"), "ut
 // Die Version steht nirgends im Quellcode: Beim Release kommt sie aus dem Git-Tag, z. B. „v2.2.0“.
 const version = (process.env.VERSION || "0.0.0").replace(/^v/, "");
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`„${version}“ ist keine Version der Form 1.2.3`);
+// Elgato verlangt vier Stellen.
 manifest.Version = `${version}.0`;
 
 const folder = `${manifest.UUID}.sdPlugin`;
@@ -19,6 +20,9 @@ rmSync(join(root, "build"), { recursive: true, force: true });
 rmSync(join(root, "dist"), { recursive: true, force: true });
 cpSync(join(root, "plugin"), target, { recursive: true });
 writeFileSync(join(target, "manifest.json"), JSON.stringify(manifest, null, "\t"));
+// OpenDeck übernimmt unter Linux die Angaben aus dieser Datei und zeigt die Version dann mit drei Stellen.
+const linux = JSON.parse(readFileSync(join(root, "plugin/manifest.linux.json"), "utf8"));
+writeFileSync(join(target, "manifest.linux.json"), JSON.stringify({ Version: version, ...linux }, null, "\t"));
 writeIcons(join(target, "images"));
 
 await build({
