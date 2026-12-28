@@ -5,7 +5,7 @@ import { DEFAULT_ADDRESS, parseAddress, type GlobalSettings } from "./address.ts
 import { SettingsPage } from "./settings-page.ts";
 import { openWindow } from "./settings-window.ts";
 import { Telemetry, type Connection, type Press } from "./telemetry.ts";
-import { blockedDoorTile, noResetTile, renderTile, TILES, type TileKind, type TileSettings } from "./tiles.ts";
+import { blockedDoorTile, confirmTile, noResetTile, renderTile, TILES, type TileKind, type TileSettings } from "./tiles.ts";
 
 const ACTION_PREFIX = "de.jonaebert.thebus.";
 
@@ -19,6 +19,8 @@ interface Key {
 	noticeTimer?: NodeJS.Timeout;
 	/** Der laufende Tastendruck, solange die Taste gehalten wird. */
 	held?: Promise<Press>;
+	/** Bis dahin gilt ein weiterer Druck als Bestätigung während der Fahrt. */
+	confirmUntil?: number;
 }
 
 interface DeckEvent {
@@ -39,6 +41,8 @@ function argument(name: string): string {
 
 /** So lange steht eine Meldung auf der Taste. */
 const NOTICE_TIME = 3000;
+/** So lange zählt ein zweiter Druck als Bestätigung. */
+const CONFIRM_TIME = 4000;
 /** So lange ist ein Blinker hell und dann gleich lang dunkel, etwa wie im Bus. */
 const BLINK_TIME = 360;
 const BLINKERS: readonly TileKind[] = ["left", "right", "warning"];
@@ -54,7 +58,8 @@ const updateActivity = () => {
 	const shown = new Set([...keys.values()].map((key) => key.kind));
 	telemetry.setNavi(shown.has("navi"));
 	// Für die Diagnose gehören die Fahrzeugdaten auch dazu, wenn gerade keine Bus-Taste zu sehen ist.
-	telemetry.setBus(settingsPage.isOpen || shown.has("speed") || shown.has("request") || CONTROLS.some((kind) => shown.has(kind)));
+	const bus: readonly TileKind[] = ["speed", "request", "fuel", "passengers", ...CONTROLS];
+	telemetry.setBus(settingsPage.isOpen || bus.some((kind) => shown.has(kind)));
 	telemetry.setActive(keys.size > 0 || settingsPage.isOpen);
 };
 const settingsPage = new SettingsPage(telemetry, {
@@ -123,7 +128,7 @@ function draw(context: string, key: Key): void {
 
 const isControl = (kind: TileKind): kind is ControlKind => (CONTROLS as readonly string[]).includes(kind);
 
-function notify(context: string, key: Key, tile: string): void {
+function notify(context: string, key: Key, tile: string, time = NOTICE_TIME): void {
 	clearTimeout(key.noticeTimer);
 	key.notice = tile;
 	draw(context, key);
@@ -131,7 +136,7 @@ function notify(context: string, key: Key, tile: string): void {
 		delete key.notice;
 		// Die Taste kann inzwischen verschwunden sein.
 		if (keys.get(context) === key) draw(context, key);
-	}, NOTICE_TIME);
+	}, time);
 }
 
 async function press(context: string, key: Key): Promise<void> {
@@ -141,9 +146,20 @@ async function press(context: string, key: Key): Promise<void> {
 	const { current } = telemetry;
 	if (kind === "reset" && current.online && current.controls && !current.controls.reset) return notify(context, key, noResetTile());
 	const door = doorNumber(key.settings);
-	const held = telemetry.act(kind, key.settings);
+	const confirmed = Date.now() < (key.confirmUntil ?? 0);
+	delete key.confirmUntil;
+	if (confirmed) {
+		clearTimeout(key.noticeTimer);
+		delete key.notice;
+		draw(context, key);
+	}
+	const held = telemetry.act(kind, key.settings, confirmed);
 	key.held = held;
 	const { outcome } = await held;
+	if (outcome === "confirm") {
+		key.confirmUntil = Date.now() + CONFIRM_TIME;
+		notify(context, key, confirmTile(), CONFIRM_TIME);
+	}
 	if (outcome === "failed") socket.send(JSON.stringify({ event: "showAlert", context }));
 	if (outcome === "blocked") notify(context, key, blockedDoorTile(door));
 }
@@ -169,6 +185,12 @@ function handle(message: DeckEvent): void {
 			const payload = { id: message.payload?.id, answer };
 			socket.send(JSON.stringify({ event: "sendToPropertyInspector", action, context, payload }));
 		};
+		if (message.payload?.request === "switches") {
+			// Für die Auswahl an der freien Taste: die Schalter des gefahrenen Busses.
+			const { current } = telemetry;
+			const switches = current.online ? (current.controls?.switches ?? []) : [];
+			return reply(switches.map(({ name, actions }) => ({ name, actions })));
+		}
 		if (message.payload?.request !== "openWindow") return reply(settingsPage.ask(message.payload ?? {}));
 		return void showWindow().then(({ opened }) => reply({ opened }), () => reply({ opened: false }));
 	}

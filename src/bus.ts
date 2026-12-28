@@ -13,6 +13,16 @@ export interface RawVehicle {
 	WarningLights?: unknown;
 	/** Räder mit Lage und Federweg, für die Anzeige beim Absenken. */
 	Wheels?: unknown;
+	EngineStarted?: unknown;
+	Gearbox?: unknown;
+	GearboxType?: unknown;
+	WiperLevel?: unknown;
+	CurrentFuel?: unknown;
+	MaxFuel?: unknown;
+	DisplayFuel?: unknown;
+	LowFuelWarning?: unknown;
+	NumSeats?: unknown;
+	NumOccupiedSeats?: unknown;
 	/** Alle Feldnamen der Antwort, nur für die Diagnose. */
 	Fields?: string[];
 }
@@ -24,6 +34,10 @@ export interface Bus {
 	limit?: number;
 	/** Fehlt, wenn dieser Bus keinen Haltewunsch meldet. */
 	stopRequest?: "none" | "stop" | "wheelchair";
+	/** Tank oder Akku, Anteil von 0 bis 1. */
+	fuel?: { share: number; electric: boolean; low: boolean };
+	/** Belegte Sitzplätze. Stehende Fahrgäste zählt das Spiel nicht. */
+	seats?: { taken: number; total: number };
 }
 
 interface RawButton {
@@ -36,12 +50,9 @@ export function field(object: unknown, name: string): unknown {
 	return entries(object).find(([key]) => key.toLowerCase() === name)?.[1];
 }
 
-/** Schalter, die das Plugin auswertet. Die Liste aller Schalter ist sehr lang. */
-const isRelevant = (button: unknown) =>
-	/wheelchair|ramp|request|door|brake|indicator|warning|kneel|light/i.test(`${String(field(button, "name"))} ${String(field(button, "actions"))}`);
-
 /**
- * Für die Diagnose genügt der Teil, den das Plugin auswertet. Die Groß- und Kleinschreibung
+ * Für die Diagnose genügt der Teil, den das Plugin auswertet. Die Schalter bleiben vollständig,
+ * weil die freie Taste jeden anbieten kann. Die Groß- und Kleinschreibung
  * der Felder wechselt je nach Spielversion, zum Beispiel „Doors“ und „doors“.
  */
 export function pickVehicle(raw: RawVehicle | undefined): RawVehicle | undefined {
@@ -53,11 +64,21 @@ export function pickVehicle(raw: RawVehicle | undefined): RawVehicle | undefined
 		AllowedSpeed: fields.get("allowedspeed"),
 		Doors: fields.get("doors"),
 		AllLamps: fields.get("alllamps"),
-		Buttons: fields.has("buttons") ? Object.values(fields.get("buttons") ?? {}).filter(isRelevant) : undefined,
+		Buttons: fields.has("buttons") ? Object.values(fields.get("buttons") ?? {}).filter(Boolean) : undefined,
 		FixingBrake: fields.get("fixingbrake"),
 		IndicatorState: fields.get("indicatorstate"),
 		WarningLights: fields.get("warninglights"),
 		Wheels: fields.get("wheels"),
+		EngineStarted: fields.get("enginestarted"),
+		Gearbox: fields.get("gearbox"),
+		GearboxType: fields.get("gearboxtype"),
+		WiperLevel: fields.get("wiperlevel"),
+		CurrentFuel: fields.get("currentfuel"),
+		MaxFuel: fields.get("maxfuel"),
+		DisplayFuel: fields.get("displayfuel"),
+		LowFuelWarning: fields.get("lowfuelwarning"),
+		NumSeats: fields.get("numseats"),
+		NumOccupiedSeats: fields.get("numoccupiedseats"),
 		Fields: Object.keys(raw!),
 	};
 }
@@ -96,11 +117,35 @@ function stopRequest(raw: RawVehicle): Bus["stopRequest"] {
 	return lamps.length || doors.length ? "none" : undefined;
 }
 
+/** Unter diesem Anteil wird Tank oder Akku rot. */
+const LOW_FUEL = 0.15;
+
+function fuel(raw: RawVehicle): Bus["fuel"] {
+	const current = number(raw.CurrentFuel);
+	const full = number(raw.MaxFuel) ?? 0;
+	const share = number(raw.DisplayFuel) ?? (current !== undefined && full > 0 ? current / full : undefined);
+	if (share === undefined) return undefined;
+	// Elektrobusse haben in den Daten kein Schaltgetriebe („None“ oder „Static“).
+	const electric = /^(none|static)$/i.test(String(raw.GearboxType));
+	const low = share < LOW_FUEL || (raw.LowFuelWarning !== undefined && isOn(raw.LowFuelWarning));
+	return { share: Math.min(1, Math.max(0, share)), electric, low };
+}
+
+function seats(raw: RawVehicle): Bus["seats"] {
+	const taken = number(raw.NumOccupiedSeats);
+	const total = number(raw.NumSeats);
+	return taken !== undefined && total !== undefined && total > 0 ? { taken, total } : undefined;
+}
+
 export function readBus(raw: RawVehicle | undefined): Bus | undefined {
 	if (!raw) return undefined;
 	const speed = number(raw.Speed);
 	const limit = Math.round(number(raw.AllowedSpeed) ?? 0);
+	const tank = fuel(raw);
+	const taken = seats(raw);
 	return {
+		...(tank && { fuel: tank }),
+		...(taken && { seats: taken }),
 		...(speed !== undefined && { speed: Math.abs(speed) }),
 		...(limit > 0 && { limit }),
 		stopRequest: stopRequest(raw),

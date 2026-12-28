@@ -1,8 +1,11 @@
 // Was die Bedientasten über den Bus wissen: Ist die Funktion an, und welche Aktion schaltet sie?
 // Jeder Bus benennt seine Schalter anders. Deshalb zählt nur, was der gefahrene Bus selbst meldet.
 import { entries, field, isOn, number, type RawVehicle } from "./bus.ts";
+import { customControl, readDrive, type Switch } from "./drive.ts";
+import { buttonsOf, flag, lit, switched, type Button } from "./raw.ts";
 
-export const CONTROLS = ["door", "clearance", "parkbrake", "stopbrake", "left", "right", "warning", "kneel", "ramp", "light", "driverlight"] as const;
+export const CONTROLS = ["door", "clearance", "parkbrake", "stopbrake", "left", "right", "warning", "kneel", "ramp", "light", "driverlight",
+	"headlight", "highbeam", "fog", "wiper", "engine", "gear", "aircon", "temperature", "custom"] as const;
 export type ControlKind = (typeof CONTROLS)[number];
 
 /** Tasten mit wählbarer Funktion. Die erste gilt, solange nichts gewählt ist. */
@@ -10,6 +13,12 @@ export const VARIANTS = {
 	kneel: ["toggle", "down", "up", "auto"],
 	ramp: ["toggle", "out", "in"],
 	light: ["toggle", "dim", "bright"],
+	headlight: ["cycle", "up", "down"],
+	highbeam: ["toggle", "flash"],
+	fog: ["front", "rear"],
+	wiper: ["cycle", "up", "down"],
+	gear: ["dn", "d", "n", "r"],
+	temperature: ["warmer", "colder"],
 } as const;
 type Variants = { -readonly [K in keyof typeof VARIANTS]?: Partial<Record<(typeof VARIANTS)[K][number], Control>> };
 
@@ -19,6 +28,15 @@ export interface Choice {
 	kneel?: string;
 	ramp?: string;
 	light?: string;
+	headlight?: string;
+	highbeam?: string;
+	fog?: string;
+	wiper?: string;
+	gear?: string;
+	temperature?: string;
+	/** Freie Taste: Name des Schalters und seine Aktion. */
+	button?: string;
+	action?: string;
 }
 
 export function doorNumber(choice: Choice): number {
@@ -34,6 +52,14 @@ export function variant<K extends keyof typeof VARIANTS>(kind: K, choice: Choice
 export interface Control {
 	/** Wie ein Taster im Bus: gedrückt, solange die Taste gedrückt ist. */
 	hold?: boolean;
+	/** Jede Aktion einmal kurz drücken und loslassen. */
+	tap?: boolean;
+	/** Beim Loslassen dieselbe Aktion noch einmal (Lichthupe ohne eigenen Taster). */
+	again?: boolean;
+	/** Während der Fahrt erst beim zweiten Druck senden. */
+	guard?: boolean;
+	/** Stufe oder Stellung in Worten. */
+	word?: string;
 	/** Was der nächste Druck auf eine Wechseltaste bewirkt. */
 	direction?: "out" | "in" | "down" | "up";
 	/** Beschriftung, wenn die Funktion in diesem Bus anders wirkt als üblich. */
@@ -60,9 +86,14 @@ export type Wing = "left" | "right";
 const WINGS: readonly Wing[] = ["left", "right"];
 
 /** `undefined` heißt: Dieser Bus hat die Funktion nicht. */
-export interface Controls extends Partial<Record<Exclude<ControlKind, "door" | keyof typeof VARIANTS>, Control>>, Variants {
+export interface Controls extends Partial<Record<Exclude<ControlKind, "door" | "custom" | keyof typeof VARIANTS>, Control>>, Variants {
 	/** Haltewunsch zurücksetzen, ausgelöst von der Taste „Haltewunsch“. */
 	reset?: Control;
+	/** Alle Schalter des Busses, für die freie Taste. */
+	switches?: Switch[];
+	/** Schalter der freien Taste, deren nächster Druck die zweite Richtung sendet. */
+	flipped?: ReadonlySet<string>;
+	driving?: boolean;
 	/** Tür 1 bis 4. */
 	doors: (Control | undefined)[];
 }
@@ -74,31 +105,6 @@ const DOORS = [
 	{ name: /rear|third/i, events: ["DoorRearOpenClose", "RearDoorOpenClose"] },
 	{ name: /fourth/i, events: ["DoorFourthOpenClose", "FourthDoorOpenClose"] },
 ];
-
-interface Button {
-	name: string;
-	state: string;
-	actions: string[];
-}
-
-const buttonsOf = (raw: RawVehicle): Button[] =>
-	entries(raw.Buttons).map(([, value]) => {
-		const actions = field(value, "actions");
-		return {
-			name: String(field(value, "name") ?? ""),
-			state: String(field(value, "state") ?? "").toLowerCase(),
-			actions: Array.isArray(actions) ? actions.map(String) : [],
-		};
-	});
-
-/** Schalter melden „true“, „On“ oder „Secondary“ für an und „false“, „Off“ oder „Primary“ für aus. */
-function switched(button: Button | undefined): boolean | undefined {
-	if (["true", "on", "secondary"].includes(button?.state ?? "")) return true;
-	if (["false", "off", "primary"].includes(button?.state ?? "")) return false;
-	return undefined;
-}
-
-const flag = (value: unknown) => (value === undefined || value === null ? undefined : isOn(value));
 
 /** Lampen, deren Name ohne Leer- und Sonderzeichen das Wort enthält. */
 function lamp(raw: RawVehicle, word: string): boolean | undefined {
@@ -114,19 +120,12 @@ function lamp(raw: RawVehicle, word: string): boolean | undefined {
 export function select(controls: Controls | undefined, kind: ControlKind | "reset", choice: Choice = {}): Control | undefined {
 	if (!controls) return undefined;
 	if (kind === "door") return controls.doors[doorNumber(choice) - 1];
-	if (kind === "kneel") return controls.kneel?.[variant(kind, choice)];
-	if (kind === "ramp") return controls.ramp?.[variant(kind, choice)];
-	if (kind === "light") return controls.light?.[variant(kind, choice)];
-	return controls[kind];
-}
-
-/**
- * Leuchtet eine der Lampen? `names` passt auf den ganzen Namen ohne Leer- und Sonderzeichen.
- * Bei Leuchten zählt jedes Licht, bei Anzeigen an Tastern erst mehr als die Beleuchtung.
- */
-function lit(raw: RawVehicle, names: RegExp, above = 0): boolean | undefined {
-	const found = entries(raw.AllLamps).filter(([name]) => names.test(name.toLowerCase().replace(/[^a-z]/g, "")));
-	return found.length ? found.some(([, value]) => (number(value) ?? Number(isOn(value))) > above) : undefined;
+	if (kind === "custom") return customControl(controls, choice);
+	if (Object.hasOwn(VARIANTS, kind)) {
+		const group = controls[kind as keyof typeof VARIANTS] as Record<string, Control | undefined> | undefined;
+		return group?.[variant(kind as keyof typeof VARIANTS, choice)];
+	}
+	return controls[kind as "reset"];
 }
 
 /** Die zwei Schritte einer Wechseltaste, zuerst der aus der Ruhelage. */
@@ -328,6 +327,7 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 	if (front && front.on === false && !released && front.events.includes("DoorFrontOpenCloseButton")) front.blocked = true;
 
 	readComfort(raw, buttons, actions, controls);
+	readDrive(raw, buttons, actions, controls);
 
 	const indicator = number(raw.IndicatorState);
 	const listed = ["IndicatorUp", "IndicatorDown", "SetIndicatorUp", "SetIndicatorDown", "SetIndicatorOff"].some((name) => actions.has(name));
