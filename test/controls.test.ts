@@ -92,7 +92,7 @@ test("Türen: ohne Schalter nur Anzeige, ohne Tür nichts", () => {
 		Doors: [door("Door Front"), door("Door Rear"), door("Door Middle")],
 		Buttons: [button("First Door", "false", "DoorFrontOpenCloseButton")],
 	});
-	assert.deepEqual(man.doors, [{ on: false, events: ["DoorFrontOpenClose"] }, { on: false, events: [] }, { on: false, events: [] }, undefined]);
+	assert.deepEqual(man.doors, [{ on: false, events: ["DoorFrontOpenCloseButton"] }, { on: false, events: [] }, { on: false, events: [] }, undefined]);
 	// Zweitürer mit Schalter für eine Tür, die es nicht gibt.
 	const short = read({ Doors: [door("Door Front"), door("Door Middle")], Buttons: [button("Door 3", "false", "DoorRearOpenClose")] });
 	assert.equal(short.doors[2], undefined);

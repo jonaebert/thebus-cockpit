@@ -115,13 +115,30 @@ export class Telemetry {
 		if ((await current()) !== id) return false;
 		events.push(...((kind === "door" ? controls?.doors[door - 1] : controls?.[kind])?.events ?? []));
 		const vehicle = encodeURIComponent(id);
-		for (const [i, event] of events.entries()) {
-			if (i > 0) await new Promise((resolve) => setTimeout(resolve, BETWEEN_EVENTS));
-			const url = `http://${address}/vehicles/${vehicle}/sendevent?event=${encodeURIComponent(event)}`;
+		const pause = () => new Promise((resolve) => setTimeout(resolve, BETWEEN_EVENTS));
+		const call = async (command: string, event: string) => {
+			const url = `http://${address}/vehicles/${vehicle}/${command}?event=${encodeURIComponent(event)}`;
 			const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) });
 			// Der Text taugt nicht als Fehlerzeichen: „Action Failed“ kommt auch, wenn die Aktion gewirkt hat.
 			answers.push(`${response.status} ${(await response.text()).slice(0, 200)}`);
-			if (!response.ok) return false;
+			return response.ok;
+		};
+		for (const [i, event] of events.entries()) {
+			if (i > 0) await pause();
+			if (!event.endsWith("Button")) {
+				if (!(await call("sendevent", event))) return false;
+				continue;
+			}
+			// Aktionen auf „…Button“ (MAN) sind Taster: drücken, kurz halten, loslassen.
+			let pressed = false;
+			try {
+				pressed = await call("sendeventpress", event);
+			} finally {
+				// Auch nach einem Fehler loslassen, damit der Taster im Spiel nicht hängen bleibt.
+				await pause();
+				pressed = (await call("sendeventrelease", event)) && pressed;
+			}
+			if (!pressed) return false;
 		}
 		setTimeout(() => this.setActive(this.#active), REFRESH_AFTER);
 		return events.length > 0;
