@@ -2,11 +2,12 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
-## 0.6.5
+## 0.7.0
 
 - Neue Tasten, die den Bus bedienen: Tür 1 bis 4, Türfreigabe, Feststellbremse, Haltestellenbremse, Blinker links und rechts, Warnblinker.
 - Jede Taste zeigt den Zustand, den das Spiel meldet. Hat der Bus die Funktion nicht, sagt die Taste das.
 - Tür 1 zeigt gesperrte Türflügel im Solaris und im MAN.
+- Im MAN meldet die Taste für Tür 1, wenn Türfreigabe oder Haltestellenbremse fehlen.
 - Die Türfreigabe zeigt eine offene Tür, für die keine eigene Taste zu sehen ist.
 - Die Diagnose enthält den letzten Tastendruck und immer die Fahrzeugdaten.
 - Im Spiel getestet vor allem mit Solaris Urbino 18 und MAN Lion's City DD.

@@ -5,7 +5,7 @@ import { DEFAULT_ADDRESS, parseAddress, type GlobalSettings } from "./address.ts
 import { SettingsPage } from "./settings-page.ts";
 import { openWindow } from "./settings-window.ts";
 import { Telemetry } from "./telemetry.ts";
-import { doorNumber, renderTile, TILES, type TileKind, type TileSettings } from "./tiles.ts";
+import { blockedDoorTile, doorNumber, renderTile, TILES, type TileKind, type TileSettings } from "./tiles.ts";
 
 const ACTION_PREFIX = "de.jonaebert.thebus.";
 
@@ -14,6 +14,9 @@ interface Key {
 	settings: TileSettings;
 	/** Zuletzt gesendetes Bild, damit unveränderte Tasten keinen Verkehr erzeugen. */
 	shown?: string;
+	/** Meldung, die kurz anstelle der Kachel steht. */
+	notice?: string;
+	noticeTimer?: NodeJS.Timeout;
 }
 
 interface DeckEvent {
@@ -32,6 +35,8 @@ function argument(name: string): string {
 	return value;
 }
 
+/** So lange steht eine Meldung auf der Taste. */
+const NOTICE_TIME = 3000;
 const keys = new Map<string, Key>();
 let globalSettings: GlobalSettings = {};
 const socket = new WebSocket(`ws://127.0.0.1:${argument("-port")}`);
@@ -72,7 +77,7 @@ async function showSettings(): Promise<void> {
 
 function draw(context: string, key: Key): void {
 	const doorTiles = [...keys.values()].filter(({ kind }) => kind === "door").map(({ settings }) => doorNumber(settings));
-	const svg = renderTile(key.kind, telemetry.current, key.settings, globalSettings.delayAt, doorTiles);
+	const svg = key.notice ?? renderTile(key.kind, telemetry.current, key.settings, globalSettings.delayAt, doorTiles);
 	if (svg === key.shown || socket.readyState !== WebSocket.OPEN) return;
 	key.shown = svg;
 	const image = `data:image/svg+xml,${encodeURIComponent(svg)}`;
@@ -83,8 +88,18 @@ const isControl = (kind: TileKind): kind is ControlKind => (CONTROLS as readonly
 
 async function press(context: string, key: Key): Promise<void> {
 	if (!isControl(key.kind)) return;
-	if (await telemetry.act(key.kind, doorNumber(key.settings))) return;
-	socket.send(JSON.stringify({ event: "showAlert", context }));
+	const door = doorNumber(key.settings);
+	const outcome = await telemetry.act(key.kind, door);
+	if (outcome === "failed") socket.send(JSON.stringify({ event: "showAlert", context }));
+	if (outcome !== "blocked") return;
+	clearTimeout(key.noticeTimer);
+	key.notice = blockedDoorTile(door);
+	draw(context, key);
+	key.noticeTimer = setTimeout(() => {
+		delete key.notice;
+		// Die Taste kann inzwischen verschwunden sein.
+		if (keys.get(context) === key) draw(context, key);
+	}, NOTICE_TIME);
 }
 
 function handle(message: DeckEvent): void {

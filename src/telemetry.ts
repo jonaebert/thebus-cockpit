@@ -18,6 +18,9 @@ const ROADMAP_RETRY = 15_000;
 /** So viele Fehlversuche in Folge werden überbrückt, z. B. während eines Ladebildschirms. */
 const TOLERATED_FAILURES = 2;
 
+/** „blocked“: gesendet, aber der Bus lässt die Funktion gerade nicht zu. */
+export type Outcome = "sent" | "blocked" | "failed";
+
 export class Telemetry {
 	#address: string;
 	/** Zählt Adresswechsel, damit eine noch laufende Abfrage als veraltet erkannt wird. */
@@ -93,14 +96,14 @@ export class Telemetry {
 		}
 	}
 
-	/** Betätigt eine Funktion im gefahrenen Bus. `false`, wenn nichts gesendet werden konnte. */
-	act(kind: ControlKind, door = 1): Promise<boolean> {
-		const run = this.#actions.then(() => this.#send(kind, door).catch(() => false));
+	/** Betätigt eine Funktion im gefahrenen Bus. */
+	act(kind: ControlKind, door = 1): Promise<Outcome> {
+		const run = this.#actions.then(() => this.#send(kind, door).catch((): Outcome => "failed"));
 		this.#actions = run;
 		return run;
 	}
 
-	async #send(kind: ControlKind, door: number): Promise<boolean> {
+	async #send(kind: ControlKind, door: number): Promise<Outcome> {
 		const address = this.#address;
 		const control = kind === "door" ? `door ${door}` : kind;
 		const events: string[] = [];
@@ -113,8 +116,9 @@ export class Telemetry {
 		const controls = readControls(pickVehicle(await this.#get<RawVehicle>(address, "vehicles/Current")));
 		// Ohne Kennung des Busses oder bei einem Wechsel dazwischen ist das Ziel unklar: nichts senden.
 		// („Current“ taugt nicht als Ersatz, dort führt das Spiel keine Aktionen aus.)
-		if (!id || (await current()) !== id) return false;
-		events.push(...((kind === "door" ? controls?.doors[door - 1] : controls?.[kind])?.events ?? []));
+		if (!id || (await current()) !== id) return "failed";
+		const target = kind === "door" ? controls?.doors[door - 1] : controls?.[kind];
+		events.push(...(target?.events ?? []));
 		const vehicle = encodeURIComponent(id);
 		const pause = () => new Promise((resolve) => setTimeout(resolve, BETWEEN_EVENTS));
 		const call = async (command: string, event: string) => {
@@ -127,7 +131,7 @@ export class Telemetry {
 		for (const [i, event] of events.entries()) {
 			if (i > 0) await pause();
 			if (!event.endsWith("Button")) {
-				if (!(await call("sendevent", event))) return false;
+				if (!(await call("sendevent", event))) return "failed";
 				continue;
 			}
 			// Aktionen auf „…Button“ (MAN) sind Taster: drücken, kurz halten, loslassen.
@@ -139,10 +143,12 @@ export class Telemetry {
 				await pause();
 				pressed = (await call("sendeventrelease", event)) && pressed;
 			}
-			if (!pressed) return false;
+			if (!pressed) return "failed";
 		}
 		setTimeout(() => this.setActive(this.#active), REFRESH_AFTER);
-		return events.length > 0;
+		if (!events.length) return "failed";
+		// Gesendet wird trotzdem. Meldet der Bus die Bedingung falsch, geht die Tür dennoch auf.
+		return target?.blocked ? "blocked" : "sent";
 	}
 
 	async #poll(): Promise<void> {

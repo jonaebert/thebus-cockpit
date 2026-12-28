@@ -141,3 +141,22 @@ test("Blinker: Hebel in Rasten oder direkte Aktionen", () => {
 	assert.deepEqual(direct(1).left, { on: false, events: ["SetIndicatorDown"] });
 	assert.deepEqual(direct(1).right, { on: true, events: ["SetIndicatorOff"] });
 });
+
+test("MAN: Tür 1 ist ohne Freigabe und Haltestellenbremse blockiert", () => {
+	const man = (clearance: string, brake: string, open = "false", action = "DoorFrontOpenCloseButton") =>
+		read({
+			Doors: [door("Door Front", open)],
+			Buttons: [
+				button("First Door", "false", action),
+				button("DoorClearance", clearance, "ToggleDoorClearance"),
+				button("Bus Stop Brake", brake, "BusStopBrakeOn", "BusStopBrakeOff"),
+			],
+		}).doors[0]!.blocked;
+	assert.equal(man("Primary", "Primary"), true);
+	assert.equal(man("Secondary", "Primary"), undefined);
+	assert.equal(man("Primary", "Secondary"), undefined);
+	assert.equal(man("Primary", "Primary", "true"), undefined);
+	// Andere Busse und unbekannte Zustände melden nichts.
+	assert.equal(man("Primary", "Primary", "false", "DoorFrontOpenClose"), undefined);
+	assert.equal(man("", "Primary"), undefined);
+});

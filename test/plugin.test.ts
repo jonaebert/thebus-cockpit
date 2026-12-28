@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, type WebSocket } from "ws";
 import { navigate, Roadmap, type RawRoute } from "../src/navi.ts";
-import { renderTile, type TileKind, type TileSettings } from "../src/tiles.ts";
+import { blockedDoorTile, renderTile, type TileKind, type TileSettings } from "../src/tiles.ts";
 import type { Trip } from "../src/trip.ts";
 
 const FOLDER = fileURLToPath(new URL("../build/de.jonaebert.thebus.sdPlugin", import.meta.url));
@@ -204,6 +204,16 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	(answers["/player"] as Record<string, unknown>).CurrentVehicle = "BP_Bus_C_1";
 	send("keyDown", "door");
 	await pressed(6);
+	// Ohne Freigabe und Haltestellenbremse wird trotzdem gesendet, und die Taste sagt, was fehlt.
+	vehicle.Buttons = [
+		{ Name: "Door 1", State: "Off", Actions: ["DoorFrontOpenCloseButton"] },
+		{ Name: "DoorClearance", State: "Primary", Actions: ["ToggleDoorClearance"] },
+		{ Name: "Bus Stop Brake", State: "Primary", Actions: ["BusStopBrakeOn", "BusStopBrakeOff"] },
+	];
+	vehicle.Doors = [{ Name: "Door Front", Open: "false" }];
+	send("keyDown", "door");
+	await shows("door", blockedDoorTile(1));
+	await pressed(8);
 	send("willDisappear", "door");
 	send("willDisappear", "parkbrake");
 	send("willDisappear", "warning");

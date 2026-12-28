@@ -131,6 +131,11 @@ function idle(kind: TileKind, message: string, title: string = TILES[kind]): str
 	return frame(label(title, COLOR.muted) + name(message, COLOR.muted) + line(START, END, COLOR.track, "0.1 13.61"));
 }
 
+/** Kurze Meldung nach dem Druck auf eine Tür, die der Bus gerade nicht öffnen lässt. */
+export function blockedDoorTile(door: number): string {
+	return frame(label(`${TILES.door} ${door}`, COLOR.late) + name("Erst Freigabe oder Haltebremse") + line(START, END, COLOR.late));
+}
+
 function delayTile(trip: Trip, settings: TileSettings): string {
 	if (trip.delay === undefined) return idle("delay", "Keine Daten");
 	const tolerance = Number(settings.tolerance ?? DEFAULT_TOLERANCE);

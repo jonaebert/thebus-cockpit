@@ -16,6 +16,8 @@ export interface Control {
 	wings?: Wing[];
 	/** Der Weg der Tür belegt, dass wirklich beide Flügel offen sind. */
 	bothOpen?: boolean;
+	/** Die Tür ist zu, und der Bus lässt sie gerade nicht öffnen. */
+	blocked?: boolean;
 }
 
 export type Wing = "left" | "right";
@@ -122,6 +124,11 @@ export function readControls(raw: RawVehicle | undefined): Controls | undefined 
 	// Manche Busse haben die Lampe, aber keinen Schalter dazu. Dort wirkt die Aktion laut Berichten trotzdem.
 	if (stopButton) add("stopbrake", stopping, first(["StopBrakeOnOff", separate]));
 	else if (stopping !== undefined) add("stopbrake", stopping, ["StopBrakeOnOff"]);
+
+	// Im Spiel bestätigt: Der MAN öffnet Tür 1 nur mit Türfreigabe oder Haltestellenbremse. Erkannt wird
+	// er an seinem Türtaster. Bei anderen Bussen ist keine solche Bedingung bekannt.
+	const released = controls.clearance?.on !== false || controls.stopbrake?.on !== false;
+	if (front && front.on === false && !released && front.events.includes("DoorFrontOpenCloseButton")) front.blocked = true;
 
 	const indicator = number(raw.IndicatorState);
 	const listed = ["IndicatorUp", "IndicatorDown", "SetIndicatorUp", "SetIndicatorDown", "SetIndicatorOff"].some((name) => actions.has(name));
