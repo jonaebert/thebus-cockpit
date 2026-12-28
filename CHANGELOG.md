@@ -2,6 +2,10 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.14.2
+
+- Wählst du die Taste „Haltewunsch“ aus, erklärt OpenDeck, warum das Zurücksetzen nicht in jedem Bus geht.
+
 ## 0.14.1
 
 - Kürzere Meldung beim Haltewunsch ohne Zurücksetzen: „Nicht verfügbar“.
