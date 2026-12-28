@@ -45,6 +45,10 @@ Die zentralen Einstellungen zeigen live, was das Spiel meldet, und kopieren die 
 
 The Bus liefert keine fertige Verspätung, nur Fahrplanzeiten, Spieluhr und Position. An einer Haltestelle vergleicht das Plugin die Spieluhr mit der planmäßigen Abfahrt. Unterwegs verteilt es die Fahrzeit nach Luftlinie auf die Strecke zwischen zwei Halten. Dort ist der Wert also eine Schätzung, die bei Umwegen etwas schwanken kann. Die Vorhersage für den nächsten Halt teilt die restliche Luftlinie durch das Tempo der letzten Abschnitte.
 
+## Wie es weitergeht
+
+Geplant sind vor allem Tasten, die den Bus bedienen, etwa für Türen, Bremsen und Blinker. Der Stand steht in der [Roadmap](https://github.com/jonaebert/thebus-opendeck/issues/15).
+
 ## Stand der Tests
 
 Getestet ist das Plugin automatisch gegen ein simuliertes Spiel und ein simuliertes OpenDeck unter Linux. Die originale Stream-Deck-Software unter Windows und macOS sollte funktionieren, ist aber **ungetestet**.
