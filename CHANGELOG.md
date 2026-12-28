@@ -2,6 +2,10 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.5.4
+
+- Tür 1 im MAN: Die Taste drückt den Türtaster und lässt ihn wieder los. Im Spiel noch ungetestet.
+
 ## 0.5.3
 
 - Kein falsches Warnzeichen mehr, wenn das Spiel eine gelungene Aktion mit „Action Failed“ beantwortet.

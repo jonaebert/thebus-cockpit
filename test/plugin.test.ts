@@ -174,6 +174,17 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 	send("keyDown", "parkbrake");
 	await shows("parkbrake", renderTile("parkbrake", brake(true)));
 	assert.deepEqual(alerts, ["warning"]);
+	// Der Türtaster im MAN wird gedrückt und wieder losgelassen.
+	vehicle.Buttons = [{ Name: "Door 1", State: "Off", Actions: ["DoorFrontOpenCloseButton"] }];
+	const calls = ["sendeventpress", "sendeventrelease"].map((call) => `/vehicles/BP_Bus_C_1/${call}?event=DoorFrontOpenCloseButton`);
+	for (const call of calls) answers[call] = "Success";
+	send("willAppear", "door");
+	send("keyDown", "door");
+	for (const end = Date.now() + 8000; !asked.has(calls[1]!); await new Promise((r) => setTimeout(r, 20))) {
+		assert.ok(Date.now() < end, "Der Taster wird nicht losgelassen");
+	}
+	assert.ok(asked.has(calls[0]!));
+	send("willDisappear", "door");
 	send("willDisappear", "parkbrake");
 	send("willDisappear", "warning");
 
@@ -277,7 +288,7 @@ test("Plugin zeigt Daten, reagiert auf Einstellungen und verbindet sich neu", { 
 		status = (await (await fetch(`${openedUrl}status`)).json()) as Status;
 	}
 	assert.equal(status.connection.trip.delay, 135);
-	const lastAction = { control: "parkbrake", events: ["FixingBrake"], answers: ['200 "Action Failed"'] };
+	const lastAction = { control: "door 1", events: ["DoorFrontOpenCloseButton"], answers: Array(2).fill('200 "Success"') };
 	const { vehicle: _, ...rest } = status.raw;
 	assert.deepEqual(rest, { world: answers["/world"], player: answers["/player"], mission: answers["/mission"], lastAction });
 	assert.equal((await fetch(new URL("/status", openedUrl))).status, 404, "ohne geheimen Pfad kein Zugriff");
