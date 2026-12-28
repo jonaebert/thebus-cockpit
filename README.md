@@ -103,7 +103,7 @@ npm run preview  # erneuert docs/vorschau.png
 ## Neue Version veröffentlichen
 
 1. Beschreibe die Änderungen in `CHANGELOG.md` unter der neuen Versionsnummer. Ohne Eintrag erstellt GitHub die Beschreibung selbst.
-2. Setze einen Tag: `git tag v0.2.0 && git push origin v0.2.0`. Alternativ legst du auf GitHub unter **Releases** ein neues Release mit diesem Tag an.
+2. Setze einen Tag: `git tag v0.3.0 && git push origin v0.3.0`. Alternativ legst du auf GitHub unter **Releases** ein neues Release mit diesem Tag an.
 
 GitHub testet und baut das Plugin, übernimmt die Versionsnummer aus dem Tag und hängt die `.streamDeckPlugin`-Datei an das Release. Im Quellcode muss dafür keine Version geändert werden.
 

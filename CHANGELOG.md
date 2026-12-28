@@ -1,10 +1,18 @@
 # Änderungen
 
+Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
+
+## 0.2.0
+
+- Neue Taste Tempo mit Tempolimit, wird bei Überschreitung rot
+- Neue Taste Haltewunsch, leuchtet rot, sobald ein Fahrgast aussteigen möchte
+- Neues Symbol: Bus im Lenkrad
+
 ## 0.1.0
 
-Erste öffentliche Version, von Grund auf neu gebaut. Bis 1.0.0 gilt das Plugin als Beta.
+Erste Testversion, von Grund auf neu gebaut.
 
-- Acht Tasten: Verspätung, Nächster Halt, Abfahrt, Spielzeit, Ziel, Navi, Tempo mit Tempolimit und Haltewunsch
+- Sechs Tasten: Verspätung, Nächster Halt, Abfahrt, Spielzeit, Ziel und Navi
 - Eigenes Design mit einer Strecke am unteren Rand jeder Taste
 - Einstellbare Pünktlichkeitsgrenze, Anzeige wahlweise ohne Sekunden
 - Zentrale Einstellungen mit Telemetrie-Adresse, Verbindungsstatus und Diagnose in einem eigenen Fenster
