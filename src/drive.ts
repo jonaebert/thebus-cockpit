@@ -188,6 +188,62 @@ export function readDrive(raw: RawVehicle, buttons: Button[], actions: Set<strin
 	});
 	if (temperature) controls.temperature = temperature;
 
+	const dials = readDials(controls);
+	if (dials) controls.dials = dials;
+	function readDials(found: Controls): Controls["dials"] {
+		const dials: NonNullable<Controls["dials"]> = {};
+		/** Am Anschlag sendet der Regler nichts, damit keine Stufe von vorn beginnt. */
+		const stop: Control = { events: [], idle: true, hold: true };
+		if (found.headlight) {
+			const { up, down, cycle } = found.headlight;
+			const index = rotary && head >= 0 && position >= 0 ? position - off : undefined;
+			const top = head - off;
+			const current = cycle ?? up;
+			// Hinter dem Abblendlicht liegen die Nebellichter. Dorthin dreht der Regler nicht.
+			const cw = rotary
+				? index !== undefined && index >= top ? stop : up
+				: current?.on === true ? stop : current;
+			const ccw = rotary
+				? index !== undefined && index <= 0 ? stop : down
+				: current?.on === false ? stop : current;
+			dials.headlight = {
+				...(cw && { cw }),
+				...(ccw && { ccw }),
+				...(found.highbeam?.toggle && { press: found.highbeam.toggle }),
+				...(index !== undefined && { level: Math.min(index, top), top }),
+				...(current?.word && { word: current.word }),
+			};
+		}
+		if (found.wiper) {
+			const { up, down } = found.wiper;
+			const named = WIPER_STATES.indexOf(buttonWith(wiperUp ?? wiperDown)!.state);
+			const level = named >= 0 ? named : number(raw.WiperLevel);
+			const highest = WIPER_STATES.length - 1;
+			const cw = level !== undefined && level >= highest ? stop : up;
+			const ccw = level !== undefined && level <= 0 ? stop : down;
+			// Drücken stellt den Wischer aus, Stufe für Stufe.
+			const press = down && (level !== undefined && level <= 0 ? stop : tap(Array<string>(level ?? highest).fill(down.events[0]!)));
+			const word = up?.word ?? down?.word;
+			dials.wiper = {
+				...(cw && { cw }),
+				...(ccw && { ccw }),
+				...(press && { press }),
+				...(level !== undefined && { level, top: highest }),
+				...(word && { word }),
+			};
+		}
+		if (found.temperature) {
+			const { warmer: cw, colder: ccw } = found.temperature;
+			dials.temperature = {
+				...(cw && { cw }),
+				...(ccw && { ccw }),
+				...(found.aircon && { press: found.aircon }),
+				...(word && { word }),
+			};
+		}
+		return Object.keys(dials).length ? dials : undefined;
+	}
+
 	controls.switches = buttons
 		.filter((button) => button.name && button.actions.length)
 		.map(({ name, state, label, actions }) => ({ name, state, label, actions }));

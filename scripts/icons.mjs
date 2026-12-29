@@ -1,6 +1,7 @@
 // Zeichnet Plugin-, Kategorie- und Aktionssymbole.
 import { Resvg } from "@resvg/resvg-js";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { renderStrip } from "../src/dials.ts";
 import { COLOR, TILES, renderTile } from "../src/tiles.ts";
 
 const wrap = (body, size = 24) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" fill="none">${body}</svg>`;
@@ -67,4 +68,7 @@ export function writeIcons(directory) {
 		save(`${kind}.svg`, wrap(ACTIONS[kind]));
 		save(`${kind}-key.svg`, renderTile(kind, { online: false }));
 	}
+	// Die Fahrtanzeige gibt es nur für Drehregler.
+	save("dash.svg", wrap(`<rect x="3" y="7" width="18" height="10" rx="2" stroke="#fff" stroke-width="2"/>` + stroke("M7 12h6M17 12h.1")));
+	save("dash-key.svg", renderStrip("dash", { online: false }));
 }
