@@ -1,6 +1,6 @@
 {
 	"name": "thebus-cockpit",
-	"version": "0.16.8",
+	"version": "0.16.9",
 	"private": true,
 	"description": "Stream-Deck-Plugin für The Bus, für die Stream-Deck-Software und OpenDeck",
 	"license": "MIT",

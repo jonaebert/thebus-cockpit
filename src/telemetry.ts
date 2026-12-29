@@ -133,11 +133,15 @@ export class Telemetry {
 
 	/** Ein anderer Bus beginnt wieder mit der ersten Richtung. */
 	#applyFlipped(controls: Controls | undefined, vehicle: string, stale = false): void {
-		if (vehicle !== this.#flippedOn) this.#flipped.clear();
-		this.#flippedOn = vehicle;
+		// Eine veraltete Abfrage zu einem anderen Bus lässt die Merker des gefahrenen Busses stehen.
+		const other = vehicle !== this.#flippedOn;
+		if (other && !stale) {
+			this.#flipped.clear();
+			this.#flippedOn = vehicle;
+		}
 		if (!controls) return;
-		controls.flipped = this.#flipped;
-		applyDirections(controls, stale ? new Set(this.#flipped) : this.#flipped);
+		controls.flipped = other && stale ? new Set() : this.#flipped;
+		applyDirections(controls, stale ? new Set(controls.flipped) : this.#flipped);
 	}
 
 	async #send(kind: ControlKind | "reset", choice: Choice, confirmed?: string): Promise<Press> {
