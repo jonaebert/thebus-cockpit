@@ -56,6 +56,8 @@ export interface Control {
 	tap?: boolean;
 	/** Beim Loslassen dieselbe Aktion noch einmal (Lichthupe ohne eigenen Taster). */
 	again?: boolean;
+	/** Der Druck sendet nichts, weil der gewünschte Zustand schon besteht. */
+	idle?: boolean;
 	/** Während der Fahrt erst beim zweiten Druck senden. */
 	guard?: boolean;
 	/** Stufe oder Stellung in Worten. */

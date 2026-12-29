@@ -20,8 +20,8 @@ interface Key {
 	noticeTimer?: NodeJS.Timeout;
 	/** Der laufende Tastendruck, solange die Taste gehalten wird. */
 	held?: Promise<Press>;
-	/** Bis dahin gilt ein weiterer Druck als Bestätigung während der Fahrt. */
-	confirmUntil?: number;
+	/** Offene Rückfrage während der Fahrt: wofür sie gilt und bis wann. */
+	confirm?: { token: string; until: number };
 }
 
 interface DeckEvent {
@@ -147,8 +147,8 @@ async function press(context: string, key: Key): Promise<void> {
 	const { current } = telemetry;
 	if (kind === "reset" && current.online && current.controls && !current.controls.reset) return notify(context, key, noResetTile());
 	const door = doorNumber(key.settings);
-	const confirmed = Date.now() < (key.confirmUntil ?? 0);
-	delete key.confirmUntil;
+	const confirmed = Date.now() < (key.confirm?.until ?? 0) ? key.confirm!.token : undefined;
+	delete key.confirm;
 	if (confirmed) {
 		clearTimeout(key.noticeTimer);
 		delete key.notice;
@@ -156,9 +156,9 @@ async function press(context: string, key: Key): Promise<void> {
 	}
 	const held = telemetry.act(kind, key.settings, confirmed);
 	key.held = held;
-	const { outcome } = await held;
+	const { outcome, token } = await held;
 	if (outcome === "confirm") {
-		key.confirmUntil = Date.now() + CONFIRM_TIME;
+		key.confirm = { token: token!, until: Date.now() + CONFIRM_TIME };
 		notify(context, key, confirmTile(), CONFIRM_TIME);
 	}
 	if (outcome === "failed") socket.send(JSON.stringify({ event: "showAlert", context }));

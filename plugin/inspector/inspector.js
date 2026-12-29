@@ -16,7 +16,9 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, _info, actionI
 	const listSwitches = () => {
 		const chosen = settings.button ?? "";
 		const names = switches.map(({ name }) => name);
-		const missing = chosen && !names.includes(chosen) ? [option(chosen, `${chosen} (nicht in diesem Bus)`)] : [];
+		// Ohne Liste (Spiel nicht verbunden, noch keine Antwort) lässt sich nicht sagen, ob er fehlt.
+		const absent = switches.length ? `${chosen} (nicht in diesem Bus)` : chosen;
+		const missing = chosen && !names.includes(chosen) ? [option(chosen, absent)] : [];
 		document.querySelector('[name="button"]').replaceChildren(option("", "Bitte wählen"), ...missing, ...switches.map(({ name, title }) => option(name, title)));
 		const actions = switches.find(({ name }) => name === chosen)?.actions ?? (settings.action ? [{ value: settings.action, title: settings.action }] : []);
 		// Zwei Aktionen mit demselben deutschen Wort bleiben am englischen Namen unterscheidbar.
@@ -24,9 +26,12 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, _info, actionI
 		const both = actions.length === 2 ? [option("both", "Beide im Wechsel")] : [];
 		document.querySelector('[name="action"]').replaceChildren(...actions.map(({ value, title }) => option(value, twice(title) ? `${title} (${value})` : title)), ...both);
 	};
+	const fill = (chosen) => {
+		for (const field of chosen) if (settings[field.name] !== undefined) field.value = String(settings[field.name]);
+	};
 	const show = () => {
 		listSwitches();
-		for (const field of fields) if (settings[field.name] !== undefined) field.value = String(settings[field.name]);
+		fill(fields);
 	};
 	const socket = new WebSocket(`ws://127.0.0.1:${port}`);
 	const send = (message) => socket.send(JSON.stringify({ action: key.action, context: uuid, ...message }));
@@ -45,7 +50,9 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, _info, actionI
 	/** Direkt nach dem Start kennt das Plugin den Bus noch nicht, deshalb mehrmals fragen. */
 	const loadSwitches = async (tries) => {
 		switches = await ask({ request: "switches" }).catch(() => []);
-		show();
+		// Nur die Auswahl auffrischen: Eine Beschriftung, die gerade getippt wird, bleibt stehen.
+		listSwitches();
+		fill(fields.filter((field) => field.tagName === "SELECT"));
 		if (!switches.length && tries > 1) setTimeout(() => loadSwitches(tries - 1), 1500);
 	};
 	socket.addEventListener("open", () => {

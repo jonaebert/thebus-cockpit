@@ -31,6 +31,8 @@ export interface Press {
 	outcome: Outcome;
 	/** Lässt einen gehaltenen Taster wieder los. Mehrfaches Aufrufen schadet nicht. */
 	release?: () => Promise<unknown>;
+	/** Bei „confirm“: Bus und Aktion, für die ein zweiter Druck gelten würde. */
+	token?: string;
 }
 
 export class Telemetry {
@@ -45,6 +47,8 @@ export class Telemetry {
 	/** Freie Tasten im Wechsel: Schalter, bei denen als Nächstes die zweite Richtung kommt. */
 	#flipped = new Set<string>();
 	#flippedOn = "";
+	/** Zählt Tastendrücke, damit eine ältere Abfrage die Richtungsmerker nicht überschreibt. */
+	#presses = 0;
 	#timer: NodeJS.Timeout | undefined;
 	#active = false;
 	#polling = false;
@@ -116,8 +120,8 @@ export class Telemetry {
 		}
 	}
 
-	/** Betätigt eine Funktion im gefahrenen Bus. `confirmed`: zweiter Druck während der Fahrt. */
-	act(kind: ControlKind | "reset", choice: Choice = {}, confirmed = false): Promise<Press> {
+	/** Betätigt eine Funktion im gefahrenen Bus. `confirmed`: beim zweiten Druck das `token` vom ersten. */
+	act(kind: ControlKind | "reset", choice: Choice = {}, confirmed?: string): Promise<Press> {
 		return this.#queue(() => this.#send(kind, choice, confirmed).catch((): Press => ({ outcome: "failed" })));
 	}
 
@@ -128,20 +132,21 @@ export class Telemetry {
 	}
 
 	/** Ein anderer Bus beginnt wieder mit der ersten Richtung. */
-	#applyFlipped(controls: Controls | undefined, vehicle: string): void {
+	#applyFlipped(controls: Controls | undefined, vehicle: string, stale = false): void {
 		if (vehicle !== this.#flippedOn) this.#flipped.clear();
 		this.#flippedOn = vehicle;
 		if (!controls) return;
 		controls.flipped = this.#flipped;
-		applyDirections(controls, this.#flipped);
+		applyDirections(controls, stale ? new Set(this.#flipped) : this.#flipped);
 	}
 
-	async #send(kind: ControlKind | "reset", choice: Choice, confirmed: boolean): Promise<Press> {
+	async #send(kind: ControlKind | "reset", choice: Choice, confirmed?: string): Promise<Press> {
 		const address = this.#address;
 		const door = doorNumber(choice);
 		const control = kind === "door" ? `door ${door}` : kind;
 		const events: string[] = [];
 		const answers: string[] = [];
+		this.#presses++;
 		// Schon vor der ersten Abfrage, damit die Diagnose auch einen gescheiterten Tastendruck zeigt.
 		this.lastAction = { control, events, answers };
 		const current = async () => String((await this.#get<{ CurrentVehicle?: unknown }>(address, "player"))?.CurrentVehicle || "");
@@ -155,8 +160,10 @@ export class Telemetry {
 		this.#kneel.apply(controls, id);
 		this.#applyFlipped(controls, id);
 		const target = select(controls, kind, choice);
-		if (target?.guard && !confirmed) return { outcome: "confirm" };
-		events.push(...(target?.events ?? []));
+		// Die Bestätigung gilt nur für denselben Bus und dieselbe Aktion.
+		const token = `${id} ${target?.events.join(" ")}`;
+		if (target?.guard && confirmed !== token) return { outcome: "confirm", token };
+		events.push(...(target?.idle ? [] : (target?.events ?? [])));
 		const vehicle = encodeURIComponent(id);
 		if (kind === "door" && door === 1 && events.length && target?.on !== undefined) this.#wings.pressed(target.on);
 		const pause = () => new Promise((resolve) => setTimeout(resolve, BETWEEN_EVENTS));
@@ -256,6 +263,7 @@ export class Telemetry {
 			const id = String((player as { CurrentVehicle?: unknown } | undefined)?.CurrentVehicle);
 			// Einmal festhalten: Kommt während der Abfrage eine Taste dazu, gilt sie erst ab der nächsten.
 			const [wantsBus, wantsNavi] = [this.#wantsBus, this.#wantsNavi];
+			const presses = this.#presses;
 			const vehicle = wantsBus
 				? await this.#get<RawVehicle>(address, "vehicles/Current").then(
 						(found) => ((this.#vehicleOf = id), pickVehicle(found)),
@@ -275,7 +283,7 @@ export class Telemetry {
 					if (wings === this.#wings) wings.apply(connection.controls, id);
 					this.#ramp.apply(connection.controls, id);
 					this.#kneel.apply(connection.controls, id);
-					this.#applyFlipped(connection.controls, id);
+					this.#applyFlipped(connection.controls, id, presses !== this.#presses);
 				}
 				if (wantsNavi) connection.navi = this.#navigate(state, route, address);
 			}

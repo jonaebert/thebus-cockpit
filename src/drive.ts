@@ -101,8 +101,9 @@ export function readDrive(raw: RawVehicle, buttons: Button[], actions: Set<strin
 	const flasher = known("TempTravellerLights", "High Beam Flasher On");
 	const highbeam = group({
 		toggle: highToggle ? tap([highToggle], high) : undefined,
-		// Ohne eigene Lichthupe: beim Drücken umschalten und beim Loslassen zurück.
-		flash: flasher ? hold([flasher], high) : highToggle ? { ...hold([highToggle], high), again: true } : undefined,
+		// Ohne eigene Lichthupe: beim Drücken umschalten und beim Loslassen zurück. Brennt das
+		// Fernlicht schon, bleibt es an und nichts wird gesendet.
+		flash: flasher ? hold([flasher], high) : highToggle ? { ...hold([highToggle], high), ...(high ? { idle: true } : { again: true }) } : undefined,
 	});
 	if (highbeam) controls.highbeam = highbeam;
 
@@ -214,10 +215,12 @@ export function customControl(controls: Controls, choice: Choice): Control | und
 				? choice.action!
 				: actions[0]!;
 	const word = switchWord(state, label);
+	// Für D gilt dieselbe Regel wie an der Gangtaste: von N zurück geht ohne Nachfrage.
+	const guard = event === "SetGearD" ? controls.gear?.d?.guard : controls.driving && GUARDED.includes(event);
 	return {
 		events: [event],
 		hold: true,
 		...(word !== undefined && { on: !["off", "false", "primary"].includes(state), word }),
-		...(controls.driving && GUARDED.includes(event) && { guard: true }),
+		...(guard && { guard: true }),
 	};
 }

@@ -134,13 +134,15 @@ test("Gesendet wird: Lichthupe zur체ck, Drehschalter Raste f체r Raste, Sperre w�
 	await once(game, "listening");
 	t.after(() => game.close());
 	const telemetry = new Telemetry(`127.0.0.1:${(game.address() as AddressInfo).port}`, () => {});
-	const run = async (kind: ControlKind, choice: Choice = {}, confirmed = false) => {
+	const run = async (kind: ControlKind, choice: Choice = {}, confirmed?: string) => {
 		sent.length = 0;
 		const press = await telemetry.act(kind, choice, confirmed);
 		await press.release?.();
+		token = press.token;
 		return [press.outcome, ...sent];
 	};
 
+	let token: string | undefined;
 	const toggle = ["press ToggleTravellerLights", "release ToggleTravellerLights"];
 	assert.deepEqual(await run("highbeam", { highbeam: "flash" }), ["sent", ...toggle, ...toggle]);
 	const step = (event: string) => ["sent", `press ${event}`, `release ${event}`];
@@ -155,10 +157,28 @@ test("Gesendet wird: Lichthupe zur체ck, Drehschalter Raste f체r Raste, Sperre w�
 
 	speed = 30;
 	assert.deepEqual(await run("engine"), ["confirm"]);
-	assert.deepEqual(await run("engine", {}, true), ["sent", "press MotorStartStop", "release MotorStartStop"]);
+	assert.deepEqual(await run("engine", {}, token), ["sent", "press MotorStartStop", "release MotorStartStop"]);
+
+	// Eine R체ckfrage f체r eine andere Aktion best채tigt nichts.
+	assert.deepEqual(await run("engine", {}, "bus SetGearN"), ["confirm"]);
+	speed = 0;
 
 	const shade = { button: "Window Shade", action: "both" };
 	assert.equal((await run("custom", shade))[1], "press WindowShadeDown");
 	assert.equal((await run("custom", shade))[1], "press WindowShadeUp");
 	assert.equal((await run("custom", shade))[1], "press WindowShadeDown");
+});
+
+test("Lichthupe ohne eigenen Taster l채sst brennendes Fernlicht an", () => {
+	const at = (State: string) => pick({ Buttons: [button("High Beam", State, ["ToggleTravellerLights"])] }, "highbeam", { highbeam: "flash" })!;
+	assert.deepEqual([at("Secondary").idle, at("Secondary").again], [true, undefined]);
+	assert.deepEqual([at("Primary").idle, at("Primary").again], [undefined, true]);
+});
+
+test("Freie Taste mit SetGearD: w채hrend der Fahrt aus R nur mit Best채tigung", () => {
+	const at = (current: string, Speed: number) =>
+		pick({ Speed, Gearbox: { CurrentSelector: current }, Buttons: [button("Gear Selector", "Neutral", ["SetGearD", "SetGearN", "SetGearR"])] }, "custom", { button: "Gear Selector", action: "SetGearD" })!;
+	assert.equal(at("R", 20).guard, true);
+	assert.equal(at("N", 20).guard, undefined);
+	assert.equal(at("R", 0).guard, undefined);
 });
