@@ -445,24 +445,23 @@ function headlightSymbol(word: string | undefined, color: string): string {
 	return captioned(symbol, word ?? "", color);
 }
 
-/** Stellungen der Wischerarme je Stufe: Spitze des Arms, der Drehpunkt ist (72, 84). */
-const WIPER_ARMS: Record<string, string[]> = {
-	Aus: ["44 76"],
-	Intervall: ["72 53"],
-	Normal: ["55 58", "89 58"],
-	Schnell: ["52 62", "72 52", "92 62"],
+/** Bewegungsbögen links vom Arm, um den Drehpunkt (72, 84): einer bei „Normal“, zwei bei „Schnell“. */
+const WIPER_MOTION: Record<string, string> = {
+	Normal: "M55.7 67.7A23 23 0 0 1 72 61",
+	Schnell: "M60.7 72.7A16 16 0 0 1 72 68M51.5 63.5A29 29 0 0 1 72 55",
 };
 
 /**
- * Frontscheibe als Fächer. Aus liegt der Arm unten, bei „Intervall“ ist das Wischfeld gestrichelt,
- * „Normal“ zeigt zwei und „Schnell“ drei Arme.
+ * Frontscheibe als Fächer mit einem Wischerarm. Aus liegt er unten, bei „Intervall“ steht er im
+ * gestrichelten Feld, bei „Normal“ und „Schnell“ schwingt er und zieht Bögen hinter sich her.
  */
 function wiperSymbol(word: string | undefined, color: string): string {
-	const arms = (WIPER_ARMS[word ?? ""] ?? WIPER_ARMS.Intervall!).map((tip) => `M72 84L${tip}`).join("");
+	const motion = WIPER_MOTION[word ?? ""];
+	const arm = `M72 84L${word === "Aus" ? "44 76" : motion ? "90 57" : "72 53"}`;
 	const dash = word === "Intervall" ? ` stroke-dasharray="7 11"` : "";
 	const field = `<path d="M36 60Q72 34 108 60L86 82Q72 72 58 82Z" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"${dash}/>`;
 	const pivot = `<circle cx="72" cy="84" r="5" fill="${color}"/>`;
-	return captioned(field + stroke(arms, COLOR.background, 13) + stroke(arms, color, 6) + pivot, word ?? "", color);
+	return captioned(field + (motion ? stroke(motion, color, 5) : "") + stroke(arm, COLOR.background, 13) + stroke(arm, color, 6) + pivot, word ?? "", color);
 }
 
 /** Motorblock, wie die Motorkontrollleuchte. */
