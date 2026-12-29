@@ -457,7 +457,7 @@ const WIPER_MOTION: Record<string, string> = {
  */
 function wiperSymbol(word: string | undefined, color: string): string {
 	const motion = WIPER_MOTION[word ?? ""];
-	const arm = `M72 84L${word === "Aus" ? "44 76" : motion ? "90 57" : "72 53"}`;
+	const arm = `M72 84L${word === "Aus" ? "53 62" : motion ? "90 57" : "72 53"}`;
 	const dash = word === "Intervall" ? ` stroke-dasharray="7 11"` : "";
 	const field = `<path d="M36 60Q72 34 108 60L86 82Q72 72 58 82Z" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"${dash}/>`;
 	const pivot = `<circle cx="72" cy="84" r="5" fill="${color}"/>`;
