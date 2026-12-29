@@ -3,6 +3,7 @@
 import type { DelayAt } from "./address.ts";
 import type { Bus } from "./bus.ts";
 import { CONTROLS, doorNumber, select, variant, VARIANTS, type Choice, type Control, type ControlKind, type Controls, type Wing } from "./controls.ts";
+import { switchName } from "./names.ts";
 import type { Navi, NaviView, Point } from "./navi.ts";
 import type { Connection } from "./telemetry.ts";
 import { drawText, fitBlock, fitLine, measure } from "./text.ts";
@@ -405,6 +406,22 @@ const lamp = (color: string, beam: string) =>
 	`<path d="M78 55C100 55 110 64 110 75C110 86 100 95 78 95Z" fill="${color}" stroke="${color}" stroke-width="6" stroke-linejoin="round"/>` + stroke(beam, color, 6);
 const LOW_BEAM = "M64 58L36 66M64 75L36 83M64 92L36 100";
 const HIGH_BEAM = "M64 58H34M64 75H34M64 92H34";
+/** Standlicht: zwei kleine Leuchten, Rücken an Rücken. */
+const parkingSymbol = (color: string) => {
+	const side = `<path d="M80 63C92 63 98 69 98 75C98 81 92 87 80 87Z" fill="${color}" stroke="${color}" stroke-width="5" stroke-linejoin="round"/>` + stroke("M108 64L120 58M109 75H123M108 86L120 92", color, 5);
+	return side + `<g transform="translate(144) scale(-1 1)">${side}</g>`;
+};
+
+/** Zeichen je Stellung des Lichtschalters, darunter klein das Wort dazu. */
+function headlightSymbol(word: string | undefined, color: string): string {
+	const symbol = word === "Stand" ? parkingSymbol(color) : word === "Nebel" ? fogSymbol("front", color) : lamp(color, word === "Aus" ? "" : LOW_BEAM);
+	const text = word ?? "";
+	return (
+		`<g transform="translate(72 66) scale(0.78) translate(-72 -75)">${symbol}</g>` +
+		drawText(text, 72 - measure(text, "text", 23) / 2, 108, { face: "text", size: 23, fill: color })
+	);
+}
+
 const fogSymbol = (mode: string, color: string) => {
 	const symbol = lamp(color, LOW_BEAM) + stroke("M50 49q7 9 0 17t0 17t0 17", color, 5);
 	// Das Schlusslicht leuchtet nach hinten.
@@ -460,7 +477,7 @@ const LOOKS: Record<ControlKind, Look> = {
 	ramp: { color: COLOR.early, symbol: (_, color, __, ___, mode = "out") => rampSymbol(mode, color) },
 	light: { color: COLOR.route, symbol: (_, color, __, ___, mode = "toggle") => lightSymbol(mode, color) },
 	driverlight: { color: COLOR.route, symbol: (_, color) => driverSymbol(color) },
-	headlight: { color: COLOR.onTime, symbol: (_, color) => lamp(color, LOW_BEAM) },
+	headlight: { color: COLOR.onTime, symbol: (_, color, __, ___, word) => headlightSymbol(word, color) },
 	highbeam: { color: COLOR.early, symbol: (_, color) => lamp(color, HIGH_BEAM) },
 	fog: { color: COLOR.route, symbol: (_, color, __, ___, mode = "front") => fogSymbol(mode, color) },
 	wiper: { color: COLOR.early, symbol: (_, color) => wiperSymbol(color) },
@@ -508,11 +525,11 @@ const modeOf = (kind: ControlKind, settings: TileSettings) =>
 	Object.hasOwn(VARIANTS, kind) ? variant(kind as keyof typeof VARIANTS, settings) : undefined;
 
 /** Diese Tasten zeigen ihre Stufe groß in der Mitte statt eines Zeichens. */
-const BIG_WORD: readonly ControlKind[] = ["headlight", "wiper", "temperature", "custom"];
+const BIG_WORD: readonly ControlKind[] = ["wiper", "temperature", "custom"];
 
 function controlTitle(kind: ControlKind, settings: TileSettings, control?: Control): string {
 	if (kind === "door") return `${TILES.door} ${doorNumber(settings)}`;
-	if (kind === "custom") return settings.label?.trim() || settings.button || TILES.custom;
+	if (kind === "custom") return settings.label?.trim() || (settings.button ? switchName(settings.button) : TILES.custom);
 	return control?.title ?? VARIANT_TITLES[`${kind} ${modeOf(kind, settings)}`] ?? TILES[kind];
 }
 
@@ -535,9 +552,12 @@ function controlTile(kind: ControlKind, controls: Controls, settings: TileSettin
 	const word = words && control.on !== undefined ? words[on ? 0 : 1]! : kind === "engine" ? (control.word ?? "") : "";
 	// Bei „Gang D/N“ steht der eingelegte Gang groß, bei den übrigen Gangtasten der Gang der Taste.
 	const variantName = modeOf(kind, settings);
-	const mode = kind !== "gear" ? (control.direction ?? variantName) : variantName === "dn" ? (control.word ?? "–") : variantName!.toUpperCase();
+	const mode =
+		kind === "headlight" ? control.word : kind !== "gear" ? (control.direction ?? variantName) : variantName === "dn" ? (control.word ?? "–") : variantName!.toUpperCase();
+	// Die Wechseltaste sagt, welcher Gang als Nächstes kommt, damit R niemanden überrascht.
+	const next = kind === "gear" && control.next ? `dann ${control.next}` : "";
 	return frame(
-		(word ? header(title, word, fill) : label(title, on ? color : COLOR.label)) +
+		(word ? header(title, word, fill) : next ? header(title, next, COLOR.label) : label(title, on ? color : COLOR.label)) +
 			(big !== undefined ? bigValue(big, on ? color : control.on === undefined ? COLOR.value : COLOR.muted) : symbol(lit, fill, control.locked, control.wings, mode)) +
 			line(START, END, on ? color : COLOR.track, control.events.length ? "" : "0.1 13.61"),
 	);

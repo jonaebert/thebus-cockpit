@@ -60,6 +60,10 @@ export interface Control {
 	guard?: boolean;
 	/** Stufe oder Stellung in Worten. */
 	word?: string;
+	/** Gang, den die Wechseltaste als Nächstes einlegt. */
+	next?: string;
+	/** Dieselbe Taste in der Gegenrichtung, solange sie zwischen den Enden steht. */
+	back?: Control;
 	/** Was der nächste Druck auf eine Wechseltaste bewirkt. */
 	direction?: "out" | "in" | "down" | "up";
 	/** Beschriftung, wenn die Funktion in diesem Bus anders wirkt als üblich. */

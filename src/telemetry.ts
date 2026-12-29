@@ -1,6 +1,6 @@
 // Fragt die Telemetrie-Schnittstelle von The Bus ab, solange mindestens eine Taste sichtbar ist.
 import { doorNumber, readControls, select, ToggleMemory, WingMemory, type Choice, type ControlKind, type Controls } from "./controls.ts";
-import { BOTH } from "./drive.ts";
+import { applyDirections, BOTH, direction } from "./drive.ts";
 import { pickVehicle, readBus, type Bus, type RawVehicle } from "./bus.ts";
 import { navigate, Roadmap, type Navi, type Point, type RawRoadmap, type RawRoute } from "./navi.ts";
 import { parsePosition, TripTracker, type GameState, type RawMission, type RawPlayer, type RawWorld, type Snapshot } from "./trip.ts";
@@ -131,7 +131,9 @@ export class Telemetry {
 	#applyFlipped(controls: Controls | undefined, vehicle: string): void {
 		if (vehicle !== this.#flippedOn) this.#flipped.clear();
 		this.#flippedOn = vehicle;
-		if (controls) controls.flipped = this.#flipped;
+		if (!controls) return;
+		controls.flipped = this.#flipped;
+		applyDirections(controls, this.#flipped);
 	}
 
 	async #send(kind: ControlKind | "reset", choice: Choice, confirmed: boolean): Promise<Press> {
@@ -229,6 +231,10 @@ export class Telemetry {
 		}
 		refresh();
 		if (!events.length) return { outcome: "failed" };
+		if (kind === "headlight" || kind === "wiper") {
+			if (events[0]!.endsWith("Down")) this.#flipped.add(direction(kind));
+			else this.#flipped.delete(direction(kind));
+		}
 		// Gesendet wird trotzdem. Meldet der Bus die Bedingung falsch, geht die Tür dennoch auf.
 		return { outcome: target?.blocked ? "blocked" : "sent" };
 	}

@@ -2,12 +2,12 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
-## 0.15.0
+## 0.16.0
 
-- Neue Tasten für den Fahrerplatz: Fahrlicht, Fernlicht mit Lichthupe, Nebellicht und Wischer, jeweils mit der aktuellen Stufe.
-- Motor und Gang (D, N, R). Motor abstellen und Gang R während der Fahrt gehen erst beim zweiten Druck.
+- Neue Tasten für den Fahrerplatz: Fahrlicht, Fernlicht mit Lichthupe, Nebellicht und Wischer, jeweils mit der aktuellen Stufe. Fahrlicht und Wischer schalten stufenweise hoch und auf demselben Weg zurück.
+- Motor und Gang (D, N, R, auch alle drei auf einer Taste). Motor abstellen und Gang R während der Fahrt gehen erst beim zweiten Druck.
 - Klima an und aus, Temperatur wärmer und kälter.
-- „Freier Schalter“: jeden Schalter des gefahrenen Busses auf eine Taste legen.
+- „Freier Schalter“: jeden Schalter des gefahrenen Busses auf eine Taste legen, mit deutschen Namen.
 - Anzeigen für Tank oder Akku und belegte Sitzplätze.
 - Haltewunsch und Rollstuhlwunsch werden auch erkannt, wenn die Spielversion die Feldnamen anders schreibt.
 - Die Taste „Abfahrt“ zeigt an der Endstation nach zu früher Ankunft keine rote Überziehung mehr.

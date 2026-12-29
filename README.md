@@ -43,15 +43,15 @@ Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein St
 | **Innenlicht** (ein/aus, gedimmt, hell) | schaltet das Licht. MAN und Scania kennen statt gedimmt und hell nur dunkler und heller | das Licht an ist |
 | **Fahrerlicht** | schaltet um | das Licht an ist |
 | **Haltewunsch** | setzt den Wunsch zurück, wenn der Bus das anbietet. Sonst ist der Strich gestrichelt, und die Taste sagt es beim Drücken | jemand aussteigen möchte |
-| **Fahrlicht** | schaltet reihum Aus, Standlicht, Abblendlicht. Auch nur eine Stufe weiter oder zurück ist wählbar. Die Stufe steht groß auf der Taste | Licht an ist |
+| **Fahrlicht** | schaltet Stufe für Stufe Aus, Standlicht, Abblendlicht und auf demselben Weg zurück. Auch nur eine Richtung ist wählbar. Die Taste zeigt das Zeichen zur Stufe | Licht an ist |
 | **Fernlicht** (oder Lichthupe) | schaltet das Fernlicht. Die Lichthupe gilt nur, solange du die Taste hältst | das Fernlicht an ist |
 | **Nebellicht** (vorn oder Schlussleuchte) | schaltet das Licht, bei vielen Bussen über den Lichtschalter | das Licht an ist |
-| **Wischer** | schaltet reihum Aus, Intervall, Normal, Schnell. Auch nur schneller oder langsamer ist wählbar | der Wischer läuft |
+| **Wischer** | schaltet Stufe für Stufe Aus, Intervall, Normal, Schnell und auf demselben Weg zurück. Auch nur schneller oder langsamer ist wählbar | der Wischer läuft |
 | **Motor** | startet oder stellt ab. Während der Fahrt erst beim zweiten Druck | der Motor läuft |
-| **Gang** | wechselt zwischen D und N, oder legt fest D, N oder R ein. R während der Fahrt erst beim zweiten Druck | D eingelegt ist, bei festen Tasten ihr Gang |
+| **Gang** | wechselt D, N, R, N, D, oder legt fest D, N oder R ein. R während der Fahrt erst beim zweiten Druck | D eingelegt ist, bei festen Tasten ihr Gang |
 | **Klima** | schaltet die Klimaanlage um | die Klimaanlage an ist |
 | **Temperatur** (wärmer oder kälter) | stellt eine Stufe weiter und zeigt die eingestellte Temperatur, wenn der Bus sie nennt | entfällt |
-| **Freier Schalter** | betätigt einen beliebigen Schalter des Busses. An der Taste wählst du Schalter, Aktion und Beschriftung | der Schalter nicht in seiner Ausgangsstellung ist |
+| **Freier Schalter** | betätigt einen beliebigen Schalter des Busses. An der Taste wählst du Schalter, Aktion und Beschriftung. Die Namen sind deutsch | der Schalter nicht in seiner Ausgangsstellung ist |
 
 Kneeling, Rampe, Innenlicht, Fahrerlicht und das Zurücksetzen sind im Mercedes eCitaro nur zum Teil getestet. Alles ab **Fahrlicht** sowie Tank und Fahrgäste ist aus aufgezeichneten Fahrzeugdaten abgeleitet und **im Spiel noch ungetestet**.
 

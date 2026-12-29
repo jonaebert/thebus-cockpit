@@ -1,6 +1,7 @@
 // Einstiegspunkt: verbindet OpenDeck (oder die Stream-Deck-Software) mit der Telemetrie des Spiels.
 import { WebSocket } from "ws";
 import { CONTROLS, doorNumber, type ControlKind } from "./controls.ts";
+import { actionName, switchName } from "./names.ts";
 import { DEFAULT_ADDRESS, parseAddress, type GlobalSettings } from "./address.ts";
 import { SettingsPage } from "./settings-page.ts";
 import { openWindow } from "./settings-window.ts";
@@ -189,7 +190,12 @@ function handle(message: DeckEvent): void {
 			// Für die Auswahl an der freien Taste: die Schalter des gefahrenen Busses.
 			const { current } = telemetry;
 			const switches = current.online ? (current.controls?.switches ?? []) : [];
-			return reply(switches.map(({ name, actions }) => ({ name, actions })));
+			const list = switches.map(({ name, actions }) => ({
+				name,
+				title: switchName(name),
+				actions: actions.map((value) => ({ value, title: actionName(value) })),
+			}));
+			return reply(list.sort((a, b) => a.title.localeCompare(b.title, "de")));
 		}
 		if (message.payload?.request !== "openWindow") return reply(settingsPage.ask(message.payload ?? {}));
 		return void showWindow().then(({ opened }) => reply({ opened }), () => reply({ opened: false }));

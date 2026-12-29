@@ -1,6 +1,7 @@
 // Fahrerplatz: Licht, Wischer, Motor, Gänge, Klima und die freie Schaltertaste.
 import { field, number, type RawVehicle } from "./bus.ts";
 import type { Choice, Control, Controls } from "./controls.ts";
+import { stateName } from "./names.ts";
 import { flag, lit, switched, type Button } from "./raw.ts";
 
 /** Ab diesem Tempo gilt der Bus als fahrend. */
@@ -36,6 +37,32 @@ const GEAR_STATES: Record<string, string> = { drive: "D", neutral: "N", reverse:
 /** Schritte am Drehschalter, eine Raste nach der anderen. */
 const turn = (from: number, to: number, up: string, down: string) => Array<string>(Math.abs(to - from)).fill(to > from ? up : down);
 
+/**
+ * Eine Taste über mehrere Stufen: stufenweise hoch, von der höchsten stufenweise zurück. Dazwischen
+ * zählt die Richtung, in die es zuletzt ging (`back`, siehe `applyDirections`). Nie ein Sprung.
+ */
+const swing = (level: number | undefined, top: number, up: Control, down: Control | undefined): Control => {
+	if (!down || level === undefined || level <= 0) return up;
+	return level >= top ? down : { ...up, back: down };
+};
+
+/** Merker für die Richtung, je Taste mit mehreren Stufen. */
+export const direction = (kind: "headlight" | "wiper" | "gear") => `cycle:${kind}`;
+
+/** Setzt ein, wohin die Stufentasten als Nächstes schalten. `down` enthält die Merker. */
+export function applyDirections(controls: Controls, down: Set<string>): void {
+	// Beim Gang zählt, wo man zuletzt war, auch wenn im Bus geschaltet wurde: nach D kommt von N aus R.
+	const gear = controls.gear?.dn?.word;
+	if (gear === "D") down.add(direction("gear"));
+	if (gear === "R") down.delete(direction("gear"));
+	const swung = [["headlight", controls.headlight, "cycle"], ["wiper", controls.wiper, "cycle"], ["gear", controls.gear, "dn"]] as const;
+	for (const [kind, group, key] of swung) {
+		const variants = group as Record<string, Control | undefined> | undefined;
+		const back = variants?.[key]?.back;
+		if (back && down.has(direction(kind))) variants![key] = back;
+	}
+}
+
 export function readDrive(raw: RawVehicle, buttons: Button[], actions: Set<string>, controls: Controls): void {
 	const known = (...names: string[]) => names.find((name) => actions.has(name));
 	const buttonWith = (action: string | undefined) => (action ? buttons.find((button) => button.actions.includes(action)) : undefined);
@@ -62,13 +89,11 @@ export function readDrive(raw: RawVehicle, buttons: Button[], actions: Set<strin
 			(position >= 0 ? LIGHT_WORDS[rotary!.state] : undefined) ??
 			(headLamp ? "Abblend" : parkingLamp ? "Stand" : headLamp === false || parkingLamp === false ? "Aus" : undefined);
 		const on = word === undefined ? undefined : word !== "Aus";
-		// Eine Taste für alles: aus, Standlicht, Abblendlicht und wieder aus.
-		const cycle = !rotary ? [toggleLight!] : position >= 0 && head >= 0 && position >= head ? steps(off) : ["LightSwitchUp"];
-		controls.headlight = {
-			cycle: tap(cycle, on, word),
-			up: rotary ? tap(["LightSwitchUp"], on, word) : undefined,
-			down: known("LightSwitchDown") ? tap(["LightSwitchDown"], on, word) : undefined,
-		};
+		const up = rotary ? tap(["LightSwitchUp"], on, word) : undefined;
+		const down = known("LightSwitchDown") ? tap(["LightSwitchDown"], on, word) : undefined;
+		// Eine Taste für alles: aus, Standlicht, Abblendlicht und auf demselben Weg zurück.
+		const level = position >= 0 && head >= 0 ? position - off : undefined;
+		controls.headlight = { cycle: up ? swing(level, head - off, up, down) : tap([toggleLight!], on, word), up, down };
 	}
 
 	const highToggle = known("ToggleTravellerLights");
@@ -102,12 +127,9 @@ export function readDrive(raw: RawVehicle, buttons: Button[], actions: Set<strin
 		const level = named >= 0 ? named : number(raw.WiperLevel);
 		const word = level === undefined ? undefined : (WIPER_WORDS[level] ?? `Stufe ${level}`);
 		const on = level === undefined ? undefined : level > 0;
-		const back = level !== undefined && level >= WIPER_STATES.length - 1 && wiperDown;
-		controls.wiper = {
-			cycle: wiperUp ? tap(back ? turn(level!, 0, wiperUp, wiperDown!) : [wiperUp], on, word) : undefined,
-			up: wiperUp ? tap([wiperUp], on, word) : undefined,
-			down: wiperDown ? tap([wiperDown], on, word) : undefined,
-		};
+		const up = wiperUp ? tap([wiperUp], on, word) : undefined;
+		const down = wiperDown ? tap([wiperDown], on, word) : undefined;
+		controls.wiper = { cycle: up ? swing(level, WIPER_STATES.length - 1, up, down) : undefined, up, down };
 	}
 
 	const motor = known("MotorStartStop");
@@ -130,9 +152,19 @@ export function readDrive(raw: RawVehicle, buttons: Button[], actions: Set<strin
 		return { ...hold([event], on, current), ...(letter === "R" && driving && current !== "R" && { guard: true }) };
 	};
 	const is = (letter: string) => (current === undefined ? undefined : current === letter);
+	/** Eine Taste für alle Gänge: D, N, R und auf demselben Weg zurück, wie am Wählhebel. */
+	const cycle = () => {
+		const to = (letter: string) => {
+			const control = gear(letter, is("D"));
+			return control && { ...control, next: letter };
+		};
+		if (current === "D" || current === "R") return to("N");
+		const forward = to("D");
+		const reverse = to("R");
+		return forward && reverse ? { ...forward, back: reverse } : forward;
+	};
 	const gears = group({
-		// Aus D nach N, aus allem anderen nach D.
-		dn: gear(current === "D" ? "N" : "D", is("D")),
+		dn: cycle(),
 		d: gear("D", is("D")),
 		n: gear("N", is("N")),
 		r: gear("R", is("R")),
@@ -162,7 +194,7 @@ export function readDrive(raw: RawVehicle, buttons: Button[], actions: Set<strin
 function switchWord(state: string, label: string): string | undefined {
 	const words: Record<string, string> = { on: "An", true: "An", off: "Aus", false: "Aus", primary: "Stellung 1", secondary: "Stellung 2", tertiary: "Stellung 3" };
 	if (["", "none", "default"].includes(state)) return undefined;
-	return words[state] ?? label;
+	return words[state] ?? stateName(state, label);
 }
 
 /** Die Wahl „beide im Wechsel“ für Schalter mit zwei Richtungen. */

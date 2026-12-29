@@ -17,10 +17,12 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, _info, actionI
 		const chosen = settings.button ?? "";
 		const names = switches.map(({ name }) => name);
 		const missing = chosen && !names.includes(chosen) ? [option(chosen, `${chosen} (nicht in diesem Bus)`)] : [];
-		document.querySelector('[name="button"]').replaceChildren(option("", "Bitte wählen"), ...missing, ...names.map((name) => option(name, name)));
-		const actions = switches.find(({ name }) => name === chosen)?.actions ?? (settings.action ? [settings.action] : []);
+		document.querySelector('[name="button"]').replaceChildren(option("", "Bitte wählen"), ...missing, ...switches.map(({ name, title }) => option(name, title)));
+		const actions = switches.find(({ name }) => name === chosen)?.actions ?? (settings.action ? [{ value: settings.action, title: settings.action }] : []);
+		// Zwei Aktionen mit demselben deutschen Wort bleiben am englischen Namen unterscheidbar.
+		const twice = (title) => actions.filter((action) => action.title === title).length > 1;
 		const both = actions.length === 2 ? [option("both", "Beide im Wechsel")] : [];
-		document.querySelector('[name="action"]').replaceChildren(...actions.map((action) => option(action, action)), ...both);
+		document.querySelector('[name="action"]').replaceChildren(...actions.map(({ value, title }) => option(value, twice(title) ? `${title} (${value})` : title)), ...both);
 	};
 	const show = () => {
 		listSwitches();
@@ -65,7 +67,7 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, _info, actionI
 			settings = { ...settings, [field.name]: field.value };
 			// Ein anderer Schalter hat andere Aktionen.
 			if (field.name === "button") {
-				settings.action = switches.find(({ name }) => name === field.value)?.actions[0] ?? "";
+				settings.action = switches.find(({ name }) => name === field.value)?.actions[0]?.value ?? "";
 				show();
 			}
 			send({ event: "setSettings", payload: settings });

@@ -5,6 +5,8 @@ import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { pickVehicle, readBus } from "../src/bus.ts";
 import { readControls, select, type Choice, type ControlKind } from "../src/controls.ts";
+import { applyDirections } from "../src/drive.ts";
+import { actionName, switchName } from "../src/names.ts";
 import { Telemetry } from "../src/telemetry.ts";
 
 const button = (Name: string, State: string, Actions: string[], States: string[] = []) => ({ Name, State, Actions, States });
@@ -14,12 +16,14 @@ const wiper = (State: string) => button("Wiper", State, ["WiperDown", "WiperUp"]
 const read = (raw: object) => readControls(pickVehicle({ Speed: 0, ...raw }))!;
 const pick = (raw: object, kind: ControlKind, choice: Choice = {}) => select(read(raw), kind, choice);
 
-test("Fahrlicht: reihum bis zum Abblendlicht, dann aus", () => {
+test("Fahrlicht: hoch bis zum Abblendlicht, von dort stufenweise zurück", () => {
 	const at = (state: string) => pick({ Buttons: [lightSwitch(state)] }, "headlight")!;
 	assert.deepEqual([at("Off").events, at("Off").word, at("Off").on], [["LightSwitchUp"], "Aus", false]);
 	assert.deepEqual([at("Parking Lights").events, at("Parking Lights").word], [["LightSwitchUp"], "Stand"]);
-	assert.deepEqual(at("Headlights").events, ["LightSwitchDown", "LightSwitchDown"]);
-	assert.equal(at("Front Fog Light").events.length, 4);
+	assert.deepEqual(at("Headlights").events, ["LightSwitchDown"]);
+	assert.deepEqual(at("Front Fog Light").events, ["LightSwitchDown"]);
+	// Dazwischen zählt die letzte Richtung.
+	assert.deepEqual(at("Parking Lights").back!.events, ["LightSwitchDown"]);
 });
 
 test("Nebellicht am Drehschalter: hin und zurück aufs Abblendlicht", () => {
@@ -34,11 +38,12 @@ test("Nebellicht mit eigenen Aktionen wie im Scania", () => {
 	assert.deepEqual(pick(raw, "fog")!.events, ["FogLightOff"]);
 });
 
-test("Wischer: Stufe aus der Stellung, nach „Schnell“ wieder aus", () => {
+test("Wischer: Stufe aus der Stellung, nach „Schnell“ Stufe für Stufe zurück", () => {
 	const at = (state: string) => pick({ Buttons: [wiper(state)], WiperLevel: "0" }, "wiper")!;
 	assert.deepEqual([at("Off").word, at("Off").events], ["Aus", ["WiperUp"]]);
 	assert.equal(at("Interval").word, "Intervall");
-	assert.deepEqual(at("Fast").events, ["WiperDown", "WiperDown", "WiperDown"]);
+	assert.deepEqual(at("Fast").events, ["WiperDown"]);
+	assert.deepEqual(at("On").back!.events, ["WiperDown"]);
 });
 
 test("Motor: während der Fahrt erst nach Bestätigung", () => {
@@ -49,10 +54,19 @@ test("Motor: während der Fahrt erst nach Bestätigung", () => {
 	assert.equal(at(0).word, "läuft");
 });
 
-test("Gang: eingelegter Gang aus dem Getriebe, D und N im Wechsel", () => {
+test("Gang: eingelegter Gang aus dem Getriebe, D, N und R im Wechsel", () => {
 	const raw = (current: string, Speed = 0) => ({ Speed, Gearbox: { CurrentSelector: current }, Buttons: [button("Gear Selector", "Neutral", ["SetGearN", "SetGearR", "SetGearD"])] });
 	assert.deepEqual(pick(raw("D"), "gear")!.events, ["SetGearN"]);
 	assert.deepEqual(pick(raw("N"), "gear")!.events, ["SetGearD"]);
+	assert.deepEqual(pick(raw("R"), "gear")!.events, ["SetGearN"]);
+	// Von N aus zählt, wo man vorher war: nach D kommt R, nach R kommt D.
+	const down = new Set<string>();
+	const next = (current: string) => {
+		const controls = read(raw(current));
+		applyDirections(controls, down);
+		return select(controls, "gear")!.next;
+	};
+	assert.deepEqual([next("N"), next("D"), next("N"), next("R"), next("N")], ["D", "N", "R", "N", "D"]);
 	assert.equal(pick(raw("D"), "gear", { gear: "d" })!.on, true);
 	assert.equal(pick(raw("D", 20), "gear", { gear: "r" })!.guard, true);
 	assert.equal(pick(raw("N"), "gear", { gear: "r" })!.guard, undefined);
@@ -82,6 +96,12 @@ test("Freie Taste: Schalter nach Name, unbekannte Aktion fällt auf die erste zu
 	assert.deepEqual(chosen({ action: "Horn" }).events, ["WindowShadeDown"]);
 	assert.deepEqual([chosen({}).word, chosen({}).on], ["Stellung 1", false]);
 	assert.equal(pick(raw, "custom", { button: "Dachluke" }), undefined);
+});
+
+test("Deutsche Namen, Unbekanntes bleibt", () => {
+	assert.equal(switchName("Sun Blind Left"), "Sonnenblende links");
+	assert.equal(switchName("Flux Capacitor"), "Flux Capacitor");
+	assert.deepEqual(["KneelDown", "WindowShadeUp", "SetTemp225", "Horn"].map(actionName), ["Absenken", "Hoch / weiter", "22,5°", "Betätigen"]);
 });
 
 test("Tank, Akku und Sitzplätze", () => {
@@ -118,8 +138,15 @@ test("Gesendet wird: Lichthupe zurück, Drehschalter Raste für Raste, Sperre w�
 
 	const toggle = ["press ToggleTravellerLights", "release ToggleTravellerLights"];
 	assert.deepEqual(await run("highbeam", { highbeam: "flash" }), ["sent", ...toggle, ...toggle]);
-	const down = ["press LightSwitchDown", "release LightSwitchDown"];
-	assert.deepEqual(await run("headlight"), ["sent", ...down, ...down]);
+	const step = (event: string) => ["sent", `press ${event}`, `release ${event}`];
+	assert.deepEqual(await run("headlight"), step("LightSwitchDown"));
+	// Von oben kommend geht es in der Mitte weiter nach unten, von unten kommend nach oben.
+	buttons[1] = lightSwitch("Parking Lights");
+	assert.deepEqual(await run("headlight"), step("LightSwitchDown"));
+	buttons[1] = lightSwitch("Off");
+	assert.deepEqual(await run("headlight"), step("LightSwitchUp"));
+	buttons[1] = lightSwitch("Parking Lights");
+	assert.deepEqual(await run("headlight"), step("LightSwitchUp"));
 
 	speed = 30;
 	assert.deepEqual(await run("engine"), ["confirm"]);

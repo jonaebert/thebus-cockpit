@@ -95,6 +95,8 @@ const drive = (change) => {
 tiles.push(
 	["headlight", drive({ on: true, word: "Abblend" })],
 	["headlight", drive({ on: false, word: "Aus" })],
+	["headlight", drive({ on: true, word: "Stand" })],
+	["headlight", drive({ on: true, word: "Nebel" })],
 	["highbeam", drive({ on: true })],
 	["highbeam", drive({ on: false }), { highbeam: "flash" }],
 	["fog", drive({ on: true })],
@@ -102,7 +104,8 @@ tiles.push(
 	["wiper", drive({ on: true, word: "Intervall" })],
 	["engine", drive({ on: true, word: "läuft" })],
 	["engine", drive({ on: false, word: "aus" })],
-	["gear", drive({ on: true, word: "D" })],
+	["gear", drive({ on: true, word: "D", next: "N" })],
+	["gear", drive({ on: false, word: "N", next: "R" })],
 	["gear", drive({ on: false, word: "D" }), { gear: "r" }],
 	["aircon", drive({ on: true })],
 	["temperature", drive({ word: "22,0°" })],
