@@ -238,6 +238,8 @@ export class Telemetry {
 		const started = Date.now();
 		const address = this.#address;
 		const generation = this.#generation;
+		/** setBus(false) legt während der Abfrage ein neues Gedächtnis an; das bekommt ihren alten Stand nicht. */
+		const wings = this.#wings;
 		let connection: Connection | undefined;
 		try {
 			// Nacheinander, um den kleinen Webserver im Spiel nicht zu belasten.
@@ -264,7 +266,7 @@ export class Telemetry {
 				if (wantsBus) {
 					connection.bus = readBus(vehicle);
 					connection.controls = readControls(vehicle);
-					this.#wings.apply(connection.controls, id);
+					if (wings === this.#wings) wings.apply(connection.controls, id);
 					this.#ramp.apply(connection.controls, id);
 					this.#kneel.apply(connection.controls, id);
 					this.#applyFlipped(connection.controls, id);
