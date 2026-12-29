@@ -9,9 +9,6 @@ Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle
 - Klima an und aus, Temperatur wärmer und kälter.
 - „Freier Schalter“: jeden Schalter des gefahrenen Busses auf eine Taste legen, mit deutschen Namen.
 - Anzeigen für Tank oder Akku und belegte Sitzplätze.
-
-## 0.14.3
-
 - Haltewunsch und Rollstuhlwunsch werden auch erkannt, wenn die Spielversion die Feldnamen anders schreibt.
 - Die Taste „Abfahrt“ zeigt an der Endstation nach zu früher Ankunft keine rote Überziehung mehr.
 - Die Navi-Karte braucht weniger Rechenzeit.
