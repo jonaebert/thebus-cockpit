@@ -70,6 +70,11 @@ test("Gang: eingelegter Gang aus dem Getriebe, D, N und R im Wechsel", () => {
 	assert.equal(pick(raw("D"), "gear", { gear: "d" })!.on, true);
 	assert.equal(pick(raw("D", 20), "gear", { gear: "r" })!.guard, true);
 	assert.equal(pick(raw("N"), "gear", { gear: "r" })!.guard, undefined);
+	// Während der Fahrt: aus D heraus mit Nachfrage, von N zurück nach D ohne.
+	assert.equal(pick(raw("D", 20), "gear")!.guard, true);
+	assert.equal(pick(raw("D", 20), "gear", { gear: "n" })!.guard, true);
+	assert.equal(pick(raw("N", 20), "gear", { gear: "r" })!.guard, true);
+	assert.equal(pick(raw("N", 20), "gear", { gear: "d" })!.guard, undefined);
 	// Ohne Getriebedaten zählt der Schalter.
 	assert.equal(pick({ Buttons: [button("Gear Selector", "Drive", ["SetGearD"])] }, "gear", { gear: "d" })!.on, true);
 });

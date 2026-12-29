@@ -48,7 +48,7 @@ Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein St
 | **Nebellicht** (vorn oder Schlussleuchte) | schaltet das Licht, bei vielen Bussen über den Lichtschalter | das Licht an ist |
 | **Wischer** | schaltet Stufe für Stufe Aus, Intervall, Normal, Schnell und auf demselben Weg zurück. Auch nur schneller oder langsamer ist wählbar | der Wischer läuft |
 | **Motor** | startet oder stellt ab. Während der Fahrt erst beim zweiten Druck | der Motor läuft |
-| **Gang** | wechselt D, N, R, N, D, oder legt fest D, N oder R ein. R während der Fahrt erst beim zweiten Druck | D eingelegt ist, bei festen Tasten ihr Gang |
+| **Gang** | wechselt D, N, R, N, D, oder legt fest D, N oder R ein. Während der Fahrt braucht ein Wechsel einen zweiten Druck, außer von N zurück nach D | D eingelegt ist, bei festen Tasten ihr Gang |
 | **Klima** | schaltet die Klimaanlage um | die Klimaanlage an ist |
 | **Temperatur** (wärmer oder kälter) | stellt eine Stufe weiter und zeigt die eingestellte Temperatur, wenn der Bus sie nennt | entfällt |
 | **Freier Schalter** | betätigt einen beliebigen Schalter des Busses. An der Taste wählst du Schalter, Aktion und Beschriftung. Die Namen sind deutsch | der Schalter nicht in seiner Ausgangsstellung ist |

@@ -8,7 +8,7 @@ import { flag, lit, switched, type Button } from "./raw.ts";
 const DRIVING = 1;
 
 /** Aktionen, die während der Fahrt erst nach einem zweiten Druck gesendet werden. */
-const GUARDED = ["MotorStartStop", "SetGearR"];
+const GUARDED = ["MotorStartStop", "SetGearR", "SetGearN"];
 
 /** Ein Schalter des Busses, wie ihn die freie Taste anbietet. */
 export interface Switch {
@@ -149,7 +149,9 @@ export function readDrive(raw: RawVehicle, buttons: Button[], actions: Set<strin
 	const gear = (letter: string, on: boolean | undefined) => {
 		const event = known(`SetGear${letter}`);
 		if (!event) return undefined;
-		return { ...hold([event], on, current), ...(letter === "R" && driving && current !== "R" && { guard: true }) };
+		// Während der Fahrt fragt jeder Wechsel nach. Nur von N zurück nach D geht ohne.
+		const risky = driving && current !== letter && !(letter === "D" && current === "N");
+		return { ...hold([event], on, current), ...(risky && { guard: true }) };
 	};
 	const is = (letter: string) => (current === undefined ? undefined : current === letter);
 	/** Eine Taste für alle Gänge: D, N, R und auf demselben Weg zurück, wie am Wählhebel. */
