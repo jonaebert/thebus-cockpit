@@ -406,31 +406,55 @@ const lamp = (color: string, beam: string) =>
 	`<path d="M78 55C100 55 110 64 110 75C110 86 100 95 78 95Z" fill="${color}" stroke="${color}" stroke-width="6" stroke-linejoin="round"/>` + stroke(beam, color, 6);
 const LOW_BEAM = "M64 58L36 66M64 75L36 83M64 92L36 100";
 const HIGH_BEAM = "M64 58H34M64 75H34M64 92H34";
-/** Standlicht: zwei kleine Leuchten, Rücken an Rücken. */
-const parkingSymbol = (color: string) => {
-	const side = `<path d="M80 63C92 63 98 69 98 75C98 81 92 87 80 87Z" fill="${color}" stroke="${color}" stroke-width="5" stroke-linejoin="round"/>` + stroke("M108 64L120 58M109 75H123M108 86L120 92", color, 5);
-	return side + `<g transform="translate(144) scale(-1 1)">${side}</g>`;
-};
-
-/** Zeichen je Stellung des Lichtschalters, darunter klein das Wort dazu. */
-function headlightSymbol(word: string | undefined, color: string): string {
-	const symbol = word === "Stand" ? parkingSymbol(color) : word === "Nebel" ? fogSymbol("front", color) : lamp(color, word === "Aus" ? "" : LOW_BEAM);
-	const text = word ?? "";
-	return (
-		`<g transform="translate(72 66) scale(0.78) translate(-72 -75)">${symbol}</g>` +
-		drawText(text, 72 - measure(text, "text", 23) / 2, 108, { face: "text", size: 23, fill: color })
-	);
-}
-
 const fogSymbol = (mode: string, color: string) => {
 	const symbol = lamp(color, LOW_BEAM) + stroke("M50 49q7 9 0 17t0 17t0 17", color, 5);
 	// Das Schlusslicht leuchtet nach hinten.
 	return mode === "rear" ? `<g transform="translate(144) scale(-1 1)">${symbol}</g>` : symbol;
 };
 
-/** Wischerarm über dem gewischten Bogen. */
-const wiperSymbol = (color: string) =>
-	stroke("M32 76Q72 36 112 76M72 100L98 58", color, 6) + stroke("M85 47L110 69", color, 6) + `<circle cx="72" cy="100" r="6" fill="${color}"/>`;
+/*
+ * Zeichen mit kleinem Wort darunter (Fahrlicht und Wischer). Jedes Zeichen sitzt mittig um
+ * (72, 66) und bleibt zwischen y 46 und 86, damit Beschriftung und Wort frei stehen.
+ */
+const captioned = (symbol: string, word: string, color: string) =>
+	symbol + drawText(word, 72 - measure(word, "text", 23) / 2, 108, { face: "text", size: 23, fill: color });
+
+/** Scheinwerfer, flache Seite bei x, 28 breit. */
+const headlamp = (x: number, color: string) =>
+	`<path d="M${x} 49C${x + 19} 49 ${x + 28} 57 ${x + 28} 66C${x + 28} 75 ${x + 19} 83 ${x} 83Z" fill="${color}" stroke="${color}" stroke-width="5" stroke-linejoin="round"/>`;
+/** Abblendlicht: Lampe mit geneigten Strahlen, zusammen mittig. */
+const lowBeam = (color: string) => headlamp(76, color) + stroke("M66 50L40 58M66 62L40 70M66 74L40 82", color, 6);
+/** Standlicht: zwei kleine Leuchten, Rücken an Rücken. */
+const parkingLight = (color: string) => {
+	const side =
+		`<path d="M77 55C87 55 92 60 92 66C92 72 87 77 77 77Z" fill="${color}" stroke="${color}" stroke-width="5" stroke-linejoin="round"/>` +
+		stroke("M100 56L108 52M101 66H110M100 76L108 80", color, 5);
+	return side + `<g transform="translate(144) scale(-1 1)">${side}</g>`;
+};
+
+/** Zeichen je Stellung des Lichtschalters. Ohne Licht steht die Lampe allein in der Mitte. */
+function headlightSymbol(word: string | undefined, color: string): string {
+	const symbol =
+		word === "Stand"
+			? parkingLight(color)
+			: word === "Nebel"
+				? lowBeam(color) + stroke("M53 47q6 9.5 0 19t0 19", color, 5)
+				: word === "Abblend"
+					? lowBeam(color)
+					: headlamp(58, color);
+	return captioned(symbol, word ?? "", color);
+}
+
+/** Frontscheibe als Fächer mit dem Wischerarm davor. */
+const wiperSymbol = (word: string | undefined, color: string) =>
+	captioned(
+		stroke("M36 60Q72 34 108 60L86 82Q72 72 58 82Z", color, 6) +
+			stroke("M72 85L93 55", COLOR.background, 14) +
+			stroke("M72 85L93 55", color, 6) +
+			`<circle cx="72" cy="85" r="5" fill="${color}"/>`,
+		word ?? "",
+		color,
+	);
 
 /** Motorblock, wie die Motorkontrollleuchte. */
 const engineSymbol = (color: string) =>
@@ -480,7 +504,7 @@ const LOOKS: Record<ControlKind, Look> = {
 	headlight: { color: COLOR.onTime, symbol: (_, color, __, ___, word) => headlightSymbol(word, color) },
 	highbeam: { color: COLOR.early, symbol: (_, color) => lamp(color, HIGH_BEAM) },
 	fog: { color: COLOR.route, symbol: (_, color, __, ___, mode = "front") => fogSymbol(mode, color) },
-	wiper: { color: COLOR.early, symbol: (_, color) => wiperSymbol(color) },
+	wiper: { color: COLOR.early, symbol: (_, color, __, ___, word) => wiperSymbol(word, color) },
 	engine: { color: COLOR.onTime, symbol: (_, color) => engineSymbol(color) },
 	gear: { color: COLOR.route, symbol: (_, color, __, ___, mode = "–") => gearSymbol(mode, color) },
 	aircon: { color: COLOR.early, symbol: (_, color) => airconSymbol(color) },
@@ -525,7 +549,7 @@ const modeOf = (kind: ControlKind, settings: TileSettings) =>
 	Object.hasOwn(VARIANTS, kind) ? variant(kind as keyof typeof VARIANTS, settings) : undefined;
 
 /** Diese Tasten zeigen ihre Stufe groß in der Mitte statt eines Zeichens. */
-const BIG_WORD: readonly ControlKind[] = ["wiper", "temperature", "custom"];
+const BIG_WORD: readonly ControlKind[] = ["temperature", "custom"];
 
 function controlTitle(kind: ControlKind, settings: TileSettings, control?: Control): string {
 	if (kind === "door") return `${TILES.door} ${doorNumber(settings)}`;
@@ -553,7 +577,7 @@ function controlTile(kind: ControlKind, controls: Controls, settings: TileSettin
 	// Bei „Gang D/N“ steht der eingelegte Gang groß, bei den übrigen Gangtasten der Gang der Taste.
 	const variantName = modeOf(kind, settings);
 	const mode =
-		kind === "headlight" ? control.word : kind !== "gear" ? (control.direction ?? variantName) : variantName === "dn" ? (control.word ?? "–") : variantName!.toUpperCase();
+		kind === "headlight" || kind === "wiper" ? control.word : kind !== "gear" ? (control.direction ?? variantName) : variantName === "dn" ? (control.word ?? "–") : variantName!.toUpperCase();
 	// Die Wechseltaste sagt, welcher Gang als Nächstes kommt, damit R niemanden überrascht.
 	const next = kind === "gear" && control.next ? `dann ${control.next}` : "";
 	return frame(

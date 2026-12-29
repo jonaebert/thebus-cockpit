@@ -102,6 +102,7 @@ tiles.push(
 	["fog", drive({ on: true })],
 	["fog", drive({ on: false }), { fog: "rear" }],
 	["wiper", drive({ on: true, word: "Intervall" })],
+	["wiper", drive({ on: false, word: "Aus" })],
 	["engine", drive({ on: true, word: "läuft" })],
 	["engine", drive({ on: false, word: "aus" })],
 	["gear", drive({ on: true, word: "D", next: "N" })],

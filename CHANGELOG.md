@@ -2,7 +2,7 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
-## 0.16.0
+## 0.16.1
 
 - Neue Tasten für den Fahrerplatz: Fahrlicht, Fernlicht mit Lichthupe, Nebellicht und Wischer, jeweils mit der aktuellen Stufe. Fahrlicht und Wischer schalten stufenweise hoch und auf demselben Weg zurück.
 - Motor und Gang (D, N, R, auch alle drei auf einer Taste). Motor abstellen und Gang R während der Fahrt gehen erst beim zweiten Druck.
