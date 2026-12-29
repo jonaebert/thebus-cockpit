@@ -107,6 +107,7 @@ tiles.push(
 	["engine", drive({ on: false, word: "aus" })],
 	["gear", drive({ on: true, word: "D", next: "N" })],
 	["gear", drive({ on: false, word: "N", next: "R" })],
+	["gear", drive({ on: false, word: "R", next: "N" })],
 	["gear", drive({ on: false, word: "D" }), { gear: "r" }],
 	["aircon", drive({ on: true })],
 	["temperature", drive({ word: "22,0°" })],

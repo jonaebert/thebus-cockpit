@@ -485,6 +485,8 @@ const switchSymbol = (on: boolean, color: string) =>
 const gearSymbol = (letter: string, color: string) =>
 	drawText(letter, 72 - measure(letter, "display", 72) / 2, 100, { face: "display", size: 72, fill: color });
 
+const GEAR_COLORS: Record<string, string> = { D: COLOR.route, N: COLOR.value, R: COLOR.late };
+
 interface Look {
 	/** Farbe, solange die Funktion an ist. */
 	color: string;
@@ -569,8 +571,16 @@ function controlTile(kind: ControlKind, controls: Controls, settings: TileSettin
 	const control = select(controls, kind, settings);
 	const title = controlTitle(kind, settings, control);
 	if (!control) return idle(kind, kind === "custom" && !settings.button ? "Schalter wählen" : "Nicht in diesem Bus", title);
-	const { color, symbol } = LOOKS[kind];
-	const on = control.on === true;
+	const { symbol } = LOOKS[kind];
+	let { color } = LOOKS[kind];
+	let on = control.on === true;
+	if (kind === "gear") {
+		// Jeder Gang hat seine Farbe. Die Wechseltaste leuchtet in jedem, die festen nur in ihrem.
+		const cycles = variant("gear", settings) === "dn";
+		const letter = cycles ? control.word : variant("gear", settings).toUpperCase();
+		color = GEAR_COLORS[letter ?? ""] ?? color;
+		if (cycles) on = control.word !== undefined;
+	}
 	if (kind === "clearance") {
 		// Türen mit eigener Taste zeigen das selbst.
 		const open = controls.doors.flatMap((entry, i) => (entry?.on && !ownTiles.includes(i + 1) ? [i + 1] : []));
