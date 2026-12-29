@@ -57,6 +57,19 @@ Kneeling, Rampe, Innenlicht, Fahrerlicht und das Zurücksetzen sind im Mercedes 
 
 Jeder Bus benennt seine Schalter anders, deshalb richtet sich das Plugin nach dem Bus, den du gerade fährst. **„Nicht in diesem Bus“** heißt, er hat die Funktion nicht. Ein **gestrichelter Strich** unten heißt, die Taste kann in diesem Bus nur anzeigen. Getestet ist die Bedienung vor allem mit Solaris Urbino 18 und MAN Lion's City DD, und noch nicht jede Taste in jedem Bus. Manche Busse verriegeln selbst: Im MAN öffnet Tür 1 nur bei laufendem Motor und mit Türfreigabe oder Haltestellenbremse. Fehlt beides, meldet die Taste beim Drücken „Erst Freigabe oder Haltebremse“.
 
+### Drehregler (Stream Deck +)
+
+Zieh die Aktion auf einen Regler. Das Feld darüber auf dem Touchstreifen zeigt den Zustand.
+
+| Regler | Drehen | Drücken oder Antippen |
+|---|---|---|
+| **Fahrlicht** | Aus, Standlicht, Abblendlicht | Fernlicht ein und aus |
+| **Wischer** | Stufe wählen | Wischer aus |
+| **Temperatur** | wärmer oder kälter. Die Taste „Temperatur“ zeigt dann nur an | Klimaanlage ein und aus |
+| **Fahrtanzeige** | wechselt zwischen nächstem Halt mit Verspätung, Navi und Tempo mit Limit | nächste Anzeige |
+
+Unter OpenDeck braucht der Touchstreifen Version 2.13.0 oder neuer. Die Regler sind bisher nur simuliert getestet, **noch nicht am echten Gerät**.
+
 Bei **Verspätung** kannst du einstellen, ab welcher Abweichung der Bus nicht mehr als pünktlich gilt und ob Sekunden angezeigt werden.
 
 **Verspätung unterwegs:** In den zentralen Einstellungen wählst du, was die Tasten Verspätung und Abfahrt zwischen zwei Halten zeigen:
@@ -104,7 +117,7 @@ The Bus meldet das Straßennetz und die Fahrspuren deiner Route, aber keine Abbi
 
 ## Wie es weitergeht
 
-Als Nächstes ist die Bedienung für das Stream Deck + mit Drehreglern und Touchstreifen geplant. Der Stand steht bei den [Meilensteinen](https://github.com/jonaebert/thebus-cockpit/milestones).
+Der Stand der nächsten Schritte steht bei den [Meilensteinen](https://github.com/jonaebert/thebus-cockpit/milestones).
 
 ## Stand der Tests
 
@@ -129,6 +142,7 @@ npm run preview  # erneuert docs/vorschau.png
 | `src/bus.ts` | Tempo, Tempolimit, Haltewunsch, Tank und Sitzplätze |
 | `src/controls.ts`, `src/drive.ts`, `src/raw.ts` | Zustände und Aktionen der Bedientasten |
 | `src/tiles.ts` | Gestaltung der Tasten |
+| `src/dials.ts`, `plugin/layouts/` | Gestaltung des Touchstreifens |
 | `src/address.ts` | Prüfung der Telemetrie-Adresse |
 | `plugin/inspector/` | Einstellungen der Tasten |
 | `src/settings-page.ts`, `src/settings-window.ts`, `plugin/settings/` | Zentrale Einstellungen mit Diagnose |

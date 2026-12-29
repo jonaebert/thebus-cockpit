@@ -8,7 +8,9 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, _info, actionI
 	let switches = [];
 	// Ein Abschnitt gilt für die Taste mit seinem Namen oder für die in „data-for“ genannten.
 	for (const section of document.querySelectorAll("section[id]")) {
-		section.hidden = !(section.dataset.for ?? section.id).split(" ").some((name) => key.action?.endsWith(`.${name}`));
+		// „data-dial“ gilt nur am Drehregler, alles andere nur an der Taste.
+		const fits = ("dial" in section.dataset) === (key.payload?.controller === "Encoder");
+		section.hidden = !fits || !(section.dataset.for ?? section.id).split(" ").some((name) => key.action?.endsWith(`.${name}`));
 	}
 
 	const option = (value, text) => new Option(text, value);

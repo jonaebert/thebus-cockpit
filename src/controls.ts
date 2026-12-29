@@ -34,6 +34,8 @@ export interface Choice {
 	wiper?: string;
 	gear?: string;
 	temperature?: string;
+	/** Drehregler statt Taste: Raste nach rechts, nach links oder Druck. */
+	dial?: DialMove;
 	/** Freie Taste: Name des Schalters und seine Aktion. */
 	button?: string;
 	action?: string;
@@ -47,6 +49,19 @@ export function doorNumber(choice: Choice): number {
 export function variant<K extends keyof typeof VARIANTS>(kind: K, choice: Choice): (typeof VARIANTS)[K][number] {
 	const known: readonly string[] = VARIANTS[kind];
 	return (known.includes(choice[kind] ?? "") ? choice[kind] : known[0]) as (typeof VARIANTS)[K][number];
+}
+
+/** Funktionen, die sich auch auf einen Drehregler legen lassen. */
+export const DIAL_KINDS = ["headlight", "wiper", "temperature"] as const;
+export type DialKind = (typeof DIAL_KINDS)[number];
+export type DialMove = "cw" | "ccw" | "press";
+
+/** Was ein Drehregler sendet und wo die Funktion gerade steht. */
+export interface Dial extends Partial<Record<DialMove, Control>> {
+	/** Stufe ab 0 und höchste Stufe, sofern der Bus sie meldet. */
+	level?: number;
+	top?: number;
+	word?: string;
 }
 
 export interface Control {
@@ -97,6 +112,7 @@ export interface Controls extends Partial<Record<Exclude<ControlKind, "door" | "
 	reset?: Control;
 	/** Alle Schalter des Busses, für die freie Taste. */
 	switches?: Switch[];
+	dials?: Partial<Record<DialKind, Dial>>;
 	/** Schalter der freien Taste, deren nächster Druck die zweite Richtung sendet. */
 	flipped?: ReadonlySet<string>;
 	driving?: boolean;
@@ -125,6 +141,7 @@ function lamp(raw: RawVehicle, word: string): boolean | undefined {
 /** Die Funktion, die eine Taste bedient und anzeigt. */
 export function select(controls: Controls | undefined, kind: ControlKind | "reset", choice: Choice = {}): Control | undefined {
 	if (!controls) return undefined;
+	if (choice.dial) return controls.dials?.[kind as DialKind]?.[choice.dial];
 	if (kind === "door") return controls.doors[doorNumber(choice) - 1];
 	if (kind === "custom") return customControl(controls, choice);
 	if (Object.hasOwn(VARIANTS, kind)) {

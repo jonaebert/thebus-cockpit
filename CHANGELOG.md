@@ -2,6 +2,13 @@
 
 Bis 1.0.0 gilt das Plugin als Beta. Neue Funktionen erhöhen die mittlere Stelle, Korrekturen die letzte.
 
+## 0.17.0
+
+- Stream Deck +: Fahrlicht, Wischer und Temperatur lassen sich auf einen Drehregler legen, mit Anzeige auf dem Touchstreifen. Drücken oder Antippen schaltet Fernlicht, stellt den Wischer aus oder schaltet die Klimaanlage.
+- Neu für Drehregler: „Fahrtanzeige“ mit nächstem Halt und Verspätung, Navi oder Tempo mit Tempolimit. Drehen oder Antippen wechselt.
+- Liegt die Temperatur auf einem Drehregler, zeigt die Taste „Temperatur“ nur an (gestrichelter Strich).
+- Unter OpenDeck braucht der Touchstreifen Version 2.13.0 oder neuer. Am echten Gerät noch ungetestet.
+
 ## 0.16.9
 
 - Neue Tasten für den Fahrerplatz: Fahrlicht, Fernlicht mit Lichthupe, Nebellicht und Wischer, jeweils mit der aktuellen Stufe. Fahrlicht und Wischer schalten stufenweise hoch und auf demselben Weg zurück.

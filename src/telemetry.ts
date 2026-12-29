@@ -242,7 +242,7 @@ export class Telemetry {
 		}
 		refresh();
 		if (!events.length) return { outcome: "failed" };
-		if (kind === "headlight" || kind === "wiper") {
+		if ((kind === "headlight" || kind === "wiper") && choice.dial !== "press") {
 			if (events[0]!.endsWith("Down")) this.#flipped.add(direction(kind));
 			else this.#flipped.delete(direction(kind));
 		}

@@ -173,6 +173,26 @@
 			<p>Drücken setzt den Haltewunsch zurück. Das geht nur in Bussen, die dafür einen Schalter haben. Der Mercedes eCitaro hat zum Beispiel keinen.</p>
 			<p>Fehlt der Schalter, ist der Strich unten auf der Taste gestrichelt, und beim Drücken steht kurz „Nicht verfügbar“ darauf. Haltewünsche zeigt die Taste trotzdem an.</p>
 		</section>
+		<section id="dash" data-dial hidden>
+			<label>
+				<span>Anzeige</span>
+				<select name="view">
+					<option value="stop" selected>Nächster Halt mit Verspätung</option>
+					<option value="navi">Navi</option>
+					<option value="speed">Tempo mit Tempolimit</option>
+				</select>
+			</label>
+			<p>Drehen oder Antippen wechselt die Anzeige.</p>
+		</section>
+		<section id="dial-headlight" data-for="headlight" data-dial hidden>
+			<p>Drehen schaltet zwischen Aus, Standlicht und Abblendlicht. Drücken oder Antippen schaltet das Fernlicht.</p>
+		</section>
+		<section id="dial-wiper" data-for="wiper" data-dial hidden>
+			<p>Drehen wählt die Stufe. Drücken oder Antippen stellt den Wischer aus.</p>
+		</section>
+		<section id="dial-temperature" data-for="temperature" data-dial hidden>
+			<p>Drehen stellt wärmer oder kälter. Drücken oder Antippen schaltet die Klimaanlage. Solange dieser Regler belegt ist, zeigt die Taste „Temperatur“ nur an.</p>
+		</section>
 		<button id="open-settings" type="button">Zentrale Einstellungen öffnen</button>
 		<script src="inspector.js"></script>
 	</body>

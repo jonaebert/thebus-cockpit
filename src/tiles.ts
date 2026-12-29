@@ -147,16 +147,16 @@ export function blockedDoorTile(door: number): string {
 	return frame(label(`${TILES.door} ${door}`, COLOR.late) + name("Erst Freigabe oder Haltebremse") + line(START, END, COLOR.late));
 }
 
-function delayTile(trip: Trip, settings: TileSettings): string {
-	if (trip.delay === undefined) return idle("delay", "Keine Daten");
+/** Wort und Farbe zur Abweichung in Sekunden. */
+export function punctuality(delay: number, settings: TileSettings): [string, string] {
 	const tolerance = Number(settings.tolerance ?? DEFAULT_TOLERANCE);
 	const limit = Number.isFinite(tolerance) && tolerance > 0 ? tolerance : DEFAULT_TOLERANCE;
-	const [word, fill] =
-		trip.delay >= limit
-			? ["Zu spät", COLOR.late]
-			: trip.delay <= -limit
-				? ["Zu früh", COLOR.early]
-				: ["Pünktlich", COLOR.onTime];
+	return delay >= limit ? ["Zu spät", COLOR.late] : delay <= -limit ? ["Zu früh", COLOR.early] : ["Pünktlich", COLOR.onTime];
+}
+
+function delayTile(trip: Trip, settings: TileSettings): string {
+	if (trip.delay === undefined) return idle("delay", "Keine Daten");
+	const [word, fill] = punctuality(trip.delay, settings);
 	// Mitte = pünktlich, Rand = fünf Minuten oder mehr.
 	const x = at(0.5 + trip.delay / 600);
 	const middle = at(0.5);
@@ -232,8 +232,9 @@ export function formatDistance(metres: number): string {
 	return rounded < 1000 ? `${rounded} m` : `${(rounded / 1000).toFixed(1).replace(".", ",")} km`;
 }
 
-function naviTile(navi: NaviView, atStop: boolean): string {
-	const place = ([x, y]: Point): Point => [BUS_X + x * MAP_SCALE, BUS_Y - y * MAP_SCALE];
+/** Straßen, Route und Bus mit Fahrtrichtung nach oben, dazu Zeichen und Entfernung für die Kopfzeile. */
+export function naviParts(navi: NaviView, atStop: boolean, busX: number, busY: number) {
+	const place = ([x, y]: Point): Point => [busX + x * MAP_SCALE, busY - y * MAP_SCALE];
 	const draw = (points: Point[]) =>
 		"M" + points.map((p) => place(p).map((v) => clamp(v, -999, 999).toFixed(1)).join(" ")).join("L");
 	const lines = (d: string, color: string, width: number) =>
@@ -251,12 +252,19 @@ function naviTile(navi: NaviView, atStop: boolean): string {
 			: `<g transform="translate(48)"><g transform="scale(-1 1)">${bend}</g></g>`
 		: `<circle cx="24" cy="25" r="9" stroke="${COLOR.route}" stroke-width="5"/>`;
 	const text = atStop && !turnNext ? "Am Halt" : metres === undefined ? "Navi" : formatDistance(metres);
+	const map =
+		(roads.length ? lines(roads.map(draw).join(""), COLOR.track, 6) : "") +
+		lines(draw(end < 0 ? route : route.slice(0, end + 1)), COLOR.route, 7) +
+		(stop ? `<circle cx="${stopX.toFixed(1)}" cy="${stopY.toFixed(1)}" r="7" fill="${COLOR.background}" stroke="${COLOR.value}" stroke-width="5"/>` : "") +
+		`<path d="M${busX} ${busY - 16}L${busX + 12} ${busY + 12}L${busX} ${busY + 5}L${busX - 12} ${busY + 12}Z" fill="${COLOR.value}" stroke="${COLOR.background}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/>`;
+	return { map, symbol, text };
+}
+
+function naviTile(navi: NaviView, atStop: boolean): string {
+	const { map, symbol, text } = naviParts(navi, atStop, BUS_X, BUS_Y);
 	const width = RIGHT - 46;
 	return frame(
-		(roads.length ? lines(roads.map(draw).join(""), COLOR.track, 6) : "") +
-			lines(draw(end < 0 ? route : route.slice(0, end + 1)), COLOR.route, 7) +
-			(stop ? `<circle cx="${stopX.toFixed(1)}" cy="${stopY.toFixed(1)}" r="7" fill="${COLOR.background}" stroke="${COLOR.value}" stroke-width="5"/>` : "") +
-			`<path d="M72 102L84 130L72 123L60 130Z" fill="${COLOR.value}" stroke="${COLOR.background}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/>` +
+		map +
 			`<rect width="144" height="46" fill="${COLOR.backgroundTop}"/>` +
 			symbol +
 			drawText(text, 46, 35, { face: "display", size: fitLine(text, "display", width, 30), fill: COLOR.value }),
@@ -265,11 +273,12 @@ function naviTile(navi: NaviView, atStop: boolean): string {
 
 /** Erst ab so vielen km/h über dem Limit gilt der Bus als zu schnell. */
 const SPEED_TOLERANCE = 3;
+export const tooFast = ({ speed, limit }: Bus) => speed !== undefined && limit !== undefined && Math.round(speed) >= limit + SPEED_TOLERANCE;
 
 function speedTile({ speed, limit }: Bus): string {
 	if (speed === undefined) return idle("speed", "Keine Daten");
-	const tooFast = limit !== undefined && Math.round(speed) >= limit + SPEED_TOLERANCE;
-	const fill = tooFast ? COLOR.late : COLOR.route;
+	const fast = tooFast({ speed, limit });
+	const fill = fast ? COLOR.late : COLOR.route;
 	const text = limit === undefined ? "" : String(limit);
 	const sign =
 		limit === undefined
@@ -281,8 +290,8 @@ function speedTile({ speed, limit }: Bus): string {
 	// Ohne Limit reicht die Strecke bis 100 km/h.
 	const x = at(speed / (limit ?? 100));
 	return frame(
-		label(TILES.speed, tooFast ? COLOR.late : COLOR.label, limit === undefined ? WIDTH : 62) +
-			drawText(String(Math.round(speed)), LEFT, 102, { face: "display", size: 58, fill: tooFast ? COLOR.late : COLOR.value }) +
+		label(TILES.speed, fast ? COLOR.late : COLOR.label, limit === undefined ? WIDTH : 62) +
+			drawText(String(Math.round(speed)), LEFT, 102, { face: "display", size: 58, fill: fast ? COLOR.late : COLOR.value }) +
 			sign +
 			line(START, END, COLOR.track) +
 			line(START, x, fill),
@@ -433,17 +442,18 @@ const parkingLight = (color: string) => {
 };
 
 /** Zeichen je Stellung des Lichtschalters. Ohne Licht steht die Lampe allein in der Mitte. */
-function headlightSymbol(word: string | undefined, color: string): string {
-	const symbol =
+export function headlightArt(word: string | undefined, color: string): string {
+	return (
 		word === "Stand"
 			? parkingLight(color)
 			: word === "Nebel"
 				? lowBeam(color) + stroke("M51 47q6 9.5 0 19t0 19", color, 5)
 				: word === "Abblend"
 					? lowBeam(color)
-					: headlamp(56, color);
-	return captioned(symbol, word ?? "", color);
+					: headlamp(56, color)
+	);
 }
+const headlightSymbol = (word: string | undefined, color: string) => captioned(headlightArt(word, color), word ?? "", color);
 
 /** Bewegungsbögen links vom Arm, um den Drehpunkt (72, 84): einer bei „Normal“, zwei bei „Schnell“. */
 const WIPER_MOTION: Record<string, string> = {
@@ -455,14 +465,15 @@ const WIPER_MOTION: Record<string, string> = {
  * Frontscheibe als Fächer mit einem Wischerarm. Aus liegt er unten, bei „Intervall“ steht er im
  * gestrichelten Feld, bei „Normal“ und „Schnell“ schwingt er und zieht Bögen hinter sich her.
  */
-function wiperSymbol(word: string | undefined, color: string): string {
+export function wiperArt(word: string | undefined, color: string): string {
 	const motion = WIPER_MOTION[word ?? ""];
 	const arm = `M72 84L${word === "Aus" ? "53 62" : motion ? "90 57" : "72 53"}`;
 	const dash = word === "Intervall" ? ` stroke-dasharray="7 11"` : "";
 	const field = `<path d="M36 60Q72 34 108 60L86 82Q72 72 58 82Z" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"${dash}/>`;
 	const pivot = `<circle cx="72" cy="84" r="5" fill="${color}"/>`;
-	return captioned(field + (motion ? stroke(motion, color, 5) : "") + stroke(arm, COLOR.background, 13) + stroke(arm, color, 6) + pivot, word ?? "", color);
+	return field + (motion ? stroke(motion, color, 5) : "") + stroke(arm, COLOR.background, 13) + stroke(arm, color, 6) + pivot;
 }
+const wiperSymbol = (word: string | undefined, color: string) => captioned(wiperArt(word, color), word ?? "", color);
 
 /** Motorblock, wie die Motorkontrollleuchte. */
 const engineSymbol = (color: string) =>
@@ -472,10 +483,10 @@ const engineSymbol = (color: string) =>
 const airconSymbol = (color: string) =>
 	stroke("M72 46V104M47 60L97 90M47 90L97 60M64 50L72 57L80 50M64 100L72 93L80 100", color, 6);
 
-/** Thermometer mit Pfeil für wärmer oder kälter. */
+/** Thermometer mit Pfeil für wärmer oder kälter, als reine Anzeige ohne. */
 const temperatureSymbol = (mode: string, color: string) =>
 	stroke("M56 82V52a7 7 0 0 1 14 0V82a14 14 0 1 1-14 0Z", color, 6) +
-	stroke(mode === "colder" ? "M94 54V96M84 86L94 97L104 86" : "M94 96V54M84 64L94 53L104 64", color);
+	(mode === "show" ? "" : stroke(mode === "colder" ? "M94 54V96M84 86L94 97L104 86" : "M94 96V54M84 64L94 53L104 64", color));
 
 /** Kippschalter. */
 const switchSymbol = (on: boolean, color: string) =>
@@ -567,9 +578,9 @@ function controlTitle(kind: ControlKind, settings: TileSettings, control?: Contr
 	return control?.title ?? VARIANT_TITLES[`${kind} ${modeOf(kind, settings)}`] ?? TILES[kind];
 }
 
-function controlTile(kind: ControlKind, controls: Controls, settings: TileSettings, ownTiles: number[]): string {
+function controlTile(kind: ControlKind, controls: Controls, settings: TileSettings, ownTiles: number[], readOnly: boolean): string {
 	const control = select(controls, kind, settings);
-	const title = controlTitle(kind, settings, control);
+	const title = readOnly ? TILES[kind] : controlTitle(kind, settings, control);
 	if (!control) return idle(kind, kind === "custom" && !settings.button ? "Schalter wählen" : "Nicht in diesem Bus", title);
 	const { symbol } = LOOKS[kind];
 	let { color } = LOOKS[kind];
@@ -597,17 +608,17 @@ function controlTile(kind: ControlKind, controls: Controls, settings: TileSettin
 	// Bei „Gang D/N“ steht der eingelegte Gang groß, bei den übrigen Gangtasten der Gang der Taste.
 	const variantName = modeOf(kind, settings);
 	const mode =
-		kind === "headlight" || kind === "wiper" ? control.word : kind !== "gear" ? (control.direction ?? variantName) : variantName === "dn" ? (control.word ?? "–") : variantName!.toUpperCase();
+		kind === "headlight" || kind === "wiper" ? control.word : kind !== "gear" ? (readOnly ? "show" : (control.direction ?? variantName)) : variantName === "dn" ? (control.word ?? "–") : variantName!.toUpperCase();
 	// Die Wechseltaste sagt, welcher Gang als Nächstes kommt, damit R niemanden überrascht.
 	const next = kind === "gear" && control.next ? `dann ${control.next}` : "";
 	return frame(
 		(word ? header(title, word, fill) : next ? header(title, next, COLOR.label) : label(title, on ? color : COLOR.label)) +
 			(big !== undefined ? bigValue(big, on ? color : control.on === undefined ? COLOR.value : COLOR.muted) : symbol(lit, fill, control.locked, control.wings, mode)) +
-			line(START, END, on ? color : COLOR.track, control.events.length ? "" : "0.1 13.61"),
+			line(START, END, on ? color : COLOR.track, control.events.length && !readOnly ? "" : "0.1 13.61"),
 	);
 }
 
-const NAVI_MESSAGES: Record<Exclude<Navi["state"], "live">, string> = {
+export const NAVI_MESSAGES: Record<Exclude<Navi["state"], "live">, string> = {
 	loading: "Karte lädt",
 	none: "Keine Route",
 	off: "Abseits der Route",
@@ -620,13 +631,15 @@ export function renderTile(
 	delayAt: DelayAt = "now",
 	/** Türen, für die gerade eine eigene Taste zu sehen ist. */
 	ownTiles: number[] = [],
+	/** Die Funktion liegt auf einem Drehregler, die Taste zeigt sie nur an. */
+	readOnly = false,
 ): string {
 	if (!connection.online) return idle(kind, "Spiel nicht verbunden");
 	if (kind === "clock") return connection.clock === undefined ? idle(kind, "Keine Daten") : clockTile(connection.clock);
 	if ((CONTROLS as readonly string[]).includes(kind)) {
 		const title = controlTitle(kind as ControlKind, settings);
 		if (!connection.controls) return idle(kind, "Kein Bus", title);
-		return controlTile(kind as ControlKind, connection.controls, settings, ownTiles);
+		return controlTile(kind as ControlKind, connection.controls, settings, ownTiles, readOnly);
 	}
 	if (kind === "fuel" || kind === "passengers") {
 		if (!connection.bus) return idle(kind, "Kein Bus");
