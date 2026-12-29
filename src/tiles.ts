@@ -574,6 +574,8 @@ function controlTile(kind: ControlKind, controls: Controls, settings: TileSettin
 	const { symbol } = LOOKS[kind];
 	let { color } = LOOKS[kind];
 	let on = control.on === true;
+	// Wie im Armaturenbrett: Nebellicht vorn grün wie das Fahrlicht, die Schlussleuchte gelb.
+	if (kind === "fog" && variant("fog", settings) === "front") color = COLOR.onTime;
 	if (kind === "gear") {
 		// Jeder Gang hat seine Farbe. Die Wechseltaste leuchtet in jedem, die festen nur in ihrem.
 		const cycles = variant("gear", settings) === "dn";
