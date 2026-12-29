@@ -419,11 +419,11 @@ const fogSymbol = (mode: string, color: string) => {
 const captioned = (symbol: string, word: string, color: string) =>
 	symbol + drawText(word, 72 - measure(word, "text", 23) / 2, 108, { face: "text", size: 23, fill: color });
 
-/** Scheinwerfer, flache Seite bei x, 28 breit. */
+/** Große Lampe, flache Seite bei x, 33 breit. */
 const headlamp = (x: number, color: string) =>
-	`<path d="M${x} 49C${x + 19} 49 ${x + 28} 57 ${x + 28} 66C${x + 28} 75 ${x + 19} 83 ${x} 83Z" fill="${color}" stroke="${color}" stroke-width="5" stroke-linejoin="round"/>`;
-/** Abblendlicht: Lampe mit geneigten Strahlen, zusammen mittig. */
-const lowBeam = (color: string) => headlamp(76, color) + stroke("M66 50L40 58M66 62L40 70M66 74L40 82", color, 6);
+	`<path d="M${x} 47C${x + 22} 47 ${x + 33} 55 ${x + 33} 66C${x + 33} 77 ${x + 22} 85 ${x} 85Z" fill="${color}" stroke="${color}" stroke-width="5" stroke-linejoin="round"/>`;
+/** Abblendlicht: die Lampe nah an der Mitte, links kurze geneigte Strahlen. */
+const lowBeam = (color: string) => headlamp(70, color) + stroke("M60 49L42 55M60 63L42 69M60 77L42 83", color, 6);
 /** Standlicht: zwei kleine Leuchten, Rücken an Rücken. */
 const parkingLight = (color: string) => {
 	const side =
@@ -438,23 +438,32 @@ function headlightSymbol(word: string | undefined, color: string): string {
 		word === "Stand"
 			? parkingLight(color)
 			: word === "Nebel"
-				? lowBeam(color) + stroke("M53 47q6 9.5 0 19t0 19", color, 5)
+				? lowBeam(color) + stroke("M51 47q6 9.5 0 19t0 19", color, 5)
 				: word === "Abblend"
 					? lowBeam(color)
-					: headlamp(58, color);
+					: headlamp(56, color);
 	return captioned(symbol, word ?? "", color);
 }
 
-/** Frontscheibe als Fächer mit dem Wischerarm davor. */
-const wiperSymbol = (word: string | undefined, color: string) =>
-	captioned(
-		stroke("M36 60Q72 34 108 60L86 82Q72 72 58 82Z", color, 6) +
-			stroke("M72 85L93 55", COLOR.background, 14) +
-			stroke("M72 85L93 55", color, 6) +
-			`<circle cx="72" cy="85" r="5" fill="${color}"/>`,
-		word ?? "",
-		color,
-	);
+/** Stellungen der Wischerarme je Stufe: Spitze des Arms, der Drehpunkt ist (72, 84). */
+const WIPER_ARMS: Record<string, string[]> = {
+	Aus: ["44 76"],
+	Intervall: ["72 53"],
+	Normal: ["55 58", "89 58"],
+	Schnell: ["52 62", "72 52", "92 62"],
+};
+
+/**
+ * Frontscheibe als Fächer. Aus liegt der Arm unten, bei „Intervall“ ist das Wischfeld gestrichelt,
+ * „Normal“ zeigt zwei und „Schnell“ drei Arme.
+ */
+function wiperSymbol(word: string | undefined, color: string): string {
+	const arms = (WIPER_ARMS[word ?? ""] ?? WIPER_ARMS.Intervall!).map((tip) => `M72 84L${tip}`).join("");
+	const dash = word === "Intervall" ? ` stroke-dasharray="7 11"` : "";
+	const field = `<path d="M36 60Q72 34 108 60L86 82Q72 72 58 82Z" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"${dash}/>`;
+	const pivot = `<circle cx="72" cy="84" r="5" fill="${color}"/>`;
+	return captioned(field + stroke(arms, COLOR.background, 13) + stroke(arms, color, 6) + pivot, word ?? "", color);
+}
 
 /** Motorblock, wie die Motorkontrollleuchte. */
 const engineSymbol = (color: string) =>
