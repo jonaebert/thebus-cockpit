@@ -1,0 +1,29 @@
+# Hält die Abhängigkeiten aktuell: Dependabot schlägt Updates als Pull Request vor, gemergt wird von Hand.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      # "daily" liefe nur Montag bis Freitag.
+      interval: cron
+      cronjob: "0 6 * * *"
+      timezone: Europe/Berlin
+    groups:
+      # Kleine Updates gesammelt, große einzeln.
+      npm:
+        update-types: [minor, patch]
+    ignore:
+      # Die Node-Typen folgen der Node-Version, die Bau und Tests benutzen (22).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      # "daily" liefe nur Montag bis Freitag.
+      interval: cron
+      cronjob: "0 6 * * *"
+      timezone: Europe/Berlin
+    groups:
+      actions:
+        update-types: [minor, patch]
