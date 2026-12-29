@@ -10,10 +10,10 @@
 			[hidden] { display: none; }
 			label { display: grid; gap: 4px; }
 			span { color: #a9b3c4; }
-			select, button { font: inherit; color: inherit; background: #1c212c; border: 1px solid #39414f; border-radius: 8px; padding: 7px 10px; }
+			select, input, button { font: inherit; color: inherit; background: #1c212c; border: 1px solid #39414f; border-radius: 8px; padding: 7px 10px; }
 			button { justify-self: start; cursor: pointer; }
 			button:hover { border-color: #667081; }
-			:is(select, button):focus-visible { outline: 2px solid #ffcf33; outline-offset: 1px; }
+			:is(select, input, button):focus-visible { outline: 2px solid #ffcf33; outline-offset: 1px; }
 			p { margin: 0; color: #a9b3c4; font-size: 12.5px; }
 			/* Ersatzweise zeigt OpenDeck die zentralen Einstellungen in einem Rahmen innerhalb dieser Seite. */
 			iframe { border: 0; }
@@ -83,6 +83,88 @@
 				</select>
 			</label>
 			<p>Manche Busse kennen nur „heller“ und „dunkler“. Dann steht das auf der Taste.</p>
+		</section>
+		<section id="headlight" hidden>
+			<label>
+				<span>Funktion</span>
+				<select name="headlight">
+					<option value="cycle" selected>Aus, Standlicht, Abblendlicht (hoch und zurück)</option>
+					<option value="up">Eine Stufe weiter</option>
+					<option value="down">Eine Stufe zurück</option>
+				</select>
+			</label>
+		</section>
+		<section id="highbeam" hidden>
+			<label>
+				<span>Funktion</span>
+				<select name="highbeam">
+					<option value="toggle" selected>Fernlicht ein und aus</option>
+					<option value="flash">Lichthupe</option>
+				</select>
+			</label>
+			<p>Die Lichthupe gilt nur, solange du die Taste hältst.</p>
+		</section>
+		<section id="fog" hidden>
+			<label>
+				<span>Funktion</span>
+				<select name="fog">
+					<option value="front" selected>Nebellicht</option>
+					<option value="rear">Nebelschlussleuchte</option>
+				</select>
+			</label>
+			<p>In vielen Bussen liegt das Nebellicht am Lichtschalter. Dann dreht die Taste ihn dorthin und zurück aufs Abblendlicht.</p>
+		</section>
+		<section id="wiper" hidden>
+			<label>
+				<span>Funktion</span>
+				<select name="wiper">
+					<option value="cycle" selected>Aus, Intervall, Normal, Schnell (hoch und zurück)</option>
+					<option value="up">Eine Stufe schneller</option>
+					<option value="down">Eine Stufe langsamer</option>
+				</select>
+			</label>
+		</section>
+		<section id="gear" hidden>
+			<label>
+				<span>Funktion</span>
+				<select name="gear">
+					<option value="dn" selected>D, N und R im Wechsel</option>
+					<option value="d">Gang D</option>
+					<option value="n">Gang N</option>
+					<option value="r">Gang R</option>
+				</select>
+			</label>
+			<p>Im Wechsel geht es wie am Wählhebel: D, N, R, N, D. Oben auf der Taste steht, was als Nächstes kommt. Während der Fahrt braucht ein Gangwechsel einen zweiten Druck, außer von N zurück nach D.</p>
+		</section>
+		<section id="temperature" hidden>
+			<label>
+				<span>Funktion</span>
+				<select name="temperature">
+					<option value="warmer" selected>Wärmer</option>
+					<option value="colder">Kälter</option>
+				</select>
+			</label>
+			<p>Manche Busse nennen die Temperatur nicht. Dann zeigt die Taste nur das Thermometer.</p>
+		</section>
+		<section id="engine" hidden>
+			<p>Halte die Taste so lange wie den Schlüssel im Bus. Während der Fahrt passiert erst beim zweiten Druck etwas.</p>
+		</section>
+		<section id="custom" hidden>
+			<label>
+				<span>Schalter im aktuellen Bus</span>
+				<select name="button">
+					<option value="">Bitte wählen</option>
+				</select>
+			</label>
+			<label>
+				<span>Was die Taste macht</span>
+				<select name="action"></select>
+			</label>
+			<label>
+				<span>Beschriftung (leer: Name des Schalters)</span>
+				<input name="label" maxlength="20" />
+			</label>
+			<p id="switch-hint">Die Liste kommt aus dem Bus, den du gerade fährst. Ist sie leer, starte das Spiel, steig in einen Bus und öffne die Tasteneinstellungen neu.</p>
 		</section>
 		<section id="blink" data-for="left right warning" hidden>
 			<p>Diese Taste blinkt, solange der Blinker an ist. Für alle Blinker abschalten kannst du das in den zentralen Einstellungen mit „Animationen reduzieren“.</p>

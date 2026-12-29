@@ -1,6 +1,6 @@
 # Cockpit für The Bus
 
-Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein Stream Deck. Das Plugin ist noch eine **Beta** (Version 0.x). Die Tasten zeigen live Fahrplan, Navi, Tempo und Haltewunsch und bedienen Türen, Bremsen, Blinker, Kneeling, Rampe und Licht.
+Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein Stream Deck. Das Plugin ist noch eine **Beta** (Version 0.x). Die Tasten zeigen live Fahrplan, Navi, Tempo und Haltewunsch, Tank oder Akku und Sitzplätze und bedienen Türen, Bremsen, Blinker, Kneeling, Rampe, Licht, Wischer, Motor, Gänge und Klima.
 
 > [!NOTE]
 > **Mit KI erstellt:** Code, Gestaltung und Texte dieses Plugins hat Claude (Anthropic) nach Vorgaben von Jona Ebert geschrieben. Jona testet die Versionen im Spiel. Das Plugin ist inoffiziell und stammt nicht von TML-Studios oder Elgato.
@@ -25,6 +25,8 @@ Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein St
 | **Navi** | Karte in Fahrtrichtung mit Route, nächster Abbiegung oder nächstem Halt und der Entfernung dorthin | entfällt |
 | **Tempo** | Geschwindigkeit in km/h und das aktuelle Tempolimit als Schild. Ab 3 km/h zu viel wird die Anzeige rot. | Tempo im Verhältnis zum Limit |
 | **Haltewunsch** | Leuchtet rot, sobald jemand aussteigen möchte, und blau mit Rollstuhlzeichen, wenn der Bus einen Rollstuhlwunsch meldet | leuchtet mit |
+| **Tank oder Akku** | Füllstand in Prozent, unter 15 % rot. Elektrobusse zeigen „Akku“ | Füllstand |
+| **Fahrgäste** | Belegte und vorhandene Sitzplätze. Stehende Fahrgäste zählt das Spiel nicht | Anteil der belegten Plätze |
 
 ### Bedienen
 
@@ -41,8 +43,17 @@ Bringt [The Bus](https://store.steampowered.com/app/491540/The_Bus/) auf dein St
 | **Innenlicht** (ein/aus, gedimmt, hell) | schaltet das Licht. MAN und Scania kennen statt gedimmt und hell nur dunkler und heller | das Licht an ist |
 | **Fahrerlicht** | schaltet um | das Licht an ist |
 | **Haltewunsch** | setzt den Wunsch zurück, wenn der Bus das anbietet. Sonst ist der Strich gestrichelt, und die Taste sagt es beim Drücken | jemand aussteigen möchte |
+| **Fahrlicht** | schaltet Stufe für Stufe Aus, Standlicht, Abblendlicht und auf demselben Weg zurück. Auch nur eine Richtung ist wählbar. Die Taste zeigt das Zeichen zur Stufe | Licht an ist |
+| **Fernlicht** (oder Lichthupe) | schaltet das Fernlicht. Die Lichthupe gilt nur, solange du die Taste hältst | das Fernlicht an ist |
+| **Nebellicht** (vorn oder Schlussleuchte) | schaltet das Licht, bei vielen Bussen über den Lichtschalter | das Licht an ist |
+| **Wischer** | schaltet Stufe für Stufe Aus, Intervall, Normal, Schnell und auf demselben Weg zurück. Auch nur schneller oder langsamer ist wählbar | der Wischer läuft |
+| **Motor** | startet oder stellt ab. Während der Fahrt erst beim zweiten Druck | der Motor läuft |
+| **Gang** | wechselt D, N, R, N, D, oder legt fest D, N oder R ein. Während der Fahrt braucht ein Wechsel einen zweiten Druck, außer von N zurück nach D | D eingelegt ist, bei festen Tasten ihr Gang |
+| **Klima** | schaltet die Klimaanlage um | die Klimaanlage an ist |
+| **Temperatur** (wärmer oder kälter) | stellt eine Stufe weiter und zeigt die eingestellte Temperatur, wenn der Bus sie nennt | entfällt |
+| **Freier Schalter** | betätigt einen beliebigen Schalter des Busses. An der Taste wählst du Schalter, Aktion und Beschriftung. Die Namen sind deutsch | der Schalter nicht in seiner Ausgangsstellung ist |
 
-Kneeling, Rampe, Innenlicht, Fahrerlicht und das Zurücksetzen sind aus aufgezeichneten Fahrzeugdaten abgeleitet und **im Spiel noch ungetestet**.
+Kneeling, Rampe, Innenlicht, Fahrerlicht und das Zurücksetzen sind im Mercedes eCitaro nur zum Teil getestet. Alles ab **Fahrlicht** sowie Tank und Fahrgäste ist aus aufgezeichneten Fahrzeugdaten abgeleitet und **im Spiel noch ungetestet**.
 
 Jeder Bus benennt seine Schalter anders, deshalb richtet sich das Plugin nach dem Bus, den du gerade fährst. **„Nicht in diesem Bus“** heißt, er hat die Funktion nicht. Ein **gestrichelter Strich** unten heißt, die Taste kann in diesem Bus nur anzeigen. Getestet ist die Bedienung vor allem mit Solaris Urbino 18 und MAN Lion's City DD, und noch nicht jede Taste in jedem Bus. Manche Busse verriegeln selbst: Im MAN öffnet Tür 1 nur bei laufendem Motor und mit Türfreigabe oder Haltestellenbremse. Fehlt beides, meldet die Taste beim Drücken „Erst Freigabe oder Haltebremse“.
 
@@ -93,7 +104,7 @@ The Bus meldet das Straßennetz und die Fahrspuren deiner Route, aber keine Abbi
 
 ## Wie es weitergeht
 
-Geplant sind weitere Tasten, etwa für Außenlicht, Scheibenwischer und Motor. Der Stand steht bei den [Meilensteinen](https://github.com/jonaebert/thebus-cockpit/milestones).
+Als Nächstes ist die Bedienung für das Stream Deck + mit Drehreglern und Touchstreifen geplant. Der Stand steht bei den [Meilensteinen](https://github.com/jonaebert/thebus-cockpit/milestones).
 
 ## Stand der Tests
 
@@ -115,8 +126,8 @@ npm run preview  # erneuert docs/vorschau.png
 | `src/trip.ts` | Fahrtlogik und Verspätung |
 | `src/telemetry.ts` | Abfrage des Spiels |
 | `src/navi.ts` | Karte und Abbiegungen |
-| `src/bus.ts` | Tempo, Tempolimit und Haltewunsch |
-| `src/controls.ts` | Zustände und Aktionen der Bedientasten |
+| `src/bus.ts` | Tempo, Tempolimit, Haltewunsch, Tank und Sitzplätze |
+| `src/controls.ts`, `src/drive.ts`, `src/raw.ts` | Zustände und Aktionen der Bedientasten |
 | `src/tiles.ts` | Gestaltung der Tasten |
 | `src/address.ts` | Prüfung der Telemetrie-Adresse |
 | `plugin/inspector/` | Einstellungen der Tasten |

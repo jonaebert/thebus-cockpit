@@ -73,6 +73,52 @@ const tiles = [
 	["light", comfort({ on: true }), { light: "bright" }],
 	["driverlight", comfort({ on: true })],
 ];
+const drive = (change) => {
+	const control = (extra = {}) => ({ events: ["Aktion"], ...change, ...extra });
+	const all = (...names) => Object.fromEntries(names.map((name) => [name, control()]));
+	return {
+		online: true,
+		controls: {
+			doors: [],
+			headlight: all("cycle", "up", "down"),
+			highbeam: all("toggle", "flash"),
+			fog: all("front", "rear"),
+			wiper: all("cycle", "up", "down"),
+			engine: control(),
+			gear: all("dn", "d", "n", "r"),
+			aircon: control(),
+			temperature: all("warmer", "colder"),
+			switches: [{ name: "Sun Blind Left", state: "top", label: "Top", actions: ["WindowShadeSideDown", "WindowShadeSideUp"] }, { name: "Retarder", state: "on", label: "On", actions: ["RetarderOn"] }],
+		},
+	};
+};
+tiles.push(
+	["headlight", drive({ on: true, word: "Abblend" })],
+	["headlight", drive({ on: false, word: "Aus" })],
+	["headlight", drive({ on: true, word: "Stand" })],
+	["headlight", drive({ on: true, word: "Nebel" })],
+	["highbeam", drive({ on: true })],
+	["highbeam", drive({ on: false }), { highbeam: "flash" }],
+	["fog", drive({ on: true })],
+	["fog", drive({ on: false }), { fog: "rear" }],
+	["wiper", drive({ on: true, word: "Intervall" })],
+	["wiper", drive({ on: false, word: "Aus" })],
+	["engine", drive({ on: true, word: "läuft" })],
+	["engine", drive({ on: false, word: "aus" })],
+	["gear", drive({ on: true, word: "D", next: "N" })],
+	["gear", drive({ on: false, word: "N", next: "R" })],
+	["gear", drive({ on: false, word: "R", next: "N" })],
+	["gear", drive({ on: false, word: "D" }), { gear: "r" }],
+	["aircon", drive({ on: true })],
+	["temperature", drive({ word: "22,0°" })],
+	["temperature", drive({}), { temperature: "colder" }],
+	["custom", drive({}), { button: "Retarder" }],
+	["custom", drive({}), { button: "Sun Blind Left", label: "Sonnenblende" }],
+	["custom", drive({}), {}],
+	["fuel", { online: true, bus: { fuel: { share: 0.82, electric: true, low: false } } }],
+	["fuel", { online: true, bus: { fuel: { share: 0.08, electric: false, low: true } } }],
+	["passengers", { online: true, bus: { seats: { taken: 7, total: 37 } } }],
+);
 const columns = 5, size = 144, gap = 16;
 const width = columns * (size + gap) + gap;
 const height = Math.ceil(tiles.length / columns) * (size + gap) + gap;

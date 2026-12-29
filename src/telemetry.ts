@@ -1,5 +1,6 @@
 // Fragt die Telemetrie-Schnittstelle von The Bus ab, solange mindestens eine Taste sichtbar ist.
 import { doorNumber, readControls, select, ToggleMemory, WingMemory, type Choice, type ControlKind, type Controls } from "./controls.ts";
+import { applyDirections, BOTH, direction } from "./drive.ts";
 import { pickVehicle, readBus, type Bus, type RawVehicle } from "./bus.ts";
 import { navigate, Roadmap, type Navi, type Point, type RawRoadmap, type RawRoute } from "./navi.ts";
 import { parsePosition, TripTracker, type GameState, type RawMission, type RawPlayer, type RawWorld, type Snapshot } from "./trip.ts";
@@ -20,13 +21,18 @@ const ROADMAP_RETRY = 15_000;
 /** So viele Fehlversuche in Folge werden überbrückt, z. B. während eines Ladebildschirms. */
 const TOLERATED_FAILURES = 2;
 
-/** „blocked“: gesendet, aber der Bus lässt die Funktion gerade nicht zu. */
-export type Outcome = "sent" | "blocked" | "failed";
+/**
+ * „blocked“: gesendet, aber der Bus lässt die Funktion gerade nicht zu. „confirm“: während der
+ * Fahrt nichts gesendet, erst ein zweiter Druck gilt.
+ */
+export type Outcome = "sent" | "blocked" | "failed" | "confirm";
 
 export interface Press {
 	outcome: Outcome;
 	/** Lässt einen gehaltenen Taster wieder los. Mehrfaches Aufrufen schadet nicht. */
 	release?: () => Promise<unknown>;
+	/** Bei „confirm“: Bus und Aktion, für die ein zweiter Druck gelten würde. */
+	token?: string;
 }
 
 export class Telemetry {
@@ -38,6 +44,11 @@ export class Telemetry {
 	#wings = new WingMemory();
 	#ramp = new ToggleMemory("ramp");
 	#kneel = new ToggleMemory("kneel");
+	/** Freie Tasten im Wechsel: Schalter, bei denen als Nächstes die zweite Richtung kommt. */
+	#flipped = new Set<string>();
+	#flippedOn = "";
+	/** Zählt Tastendrücke, damit eine ältere Abfrage die Richtungsmerker nicht überschreibt. */
+	#presses = 0;
 	#timer: NodeJS.Timeout | undefined;
 	#active = false;
 	#polling = false;
@@ -74,6 +85,7 @@ export class Telemetry {
 		this.#wings = new WingMemory();
 		this.#ramp = new ToggleMemory("ramp");
 		this.#kneel = new ToggleMemory("kneel");
+		this.#flipped.clear();
 		this.#failures = 0;
 		this.#forgetRoadmap();
 		this.current = { online: false };
@@ -108,9 +120,9 @@ export class Telemetry {
 		}
 	}
 
-	/** Betätigt eine Funktion im gefahrenen Bus. */
-	act(kind: ControlKind | "reset", choice: Choice = {}): Promise<Press> {
-		return this.#queue(() => this.#send(kind, choice).catch((): Press => ({ outcome: "failed" })));
+	/** Betätigt eine Funktion im gefahrenen Bus. `confirmed`: beim zweiten Druck das `token` vom ersten. */
+	act(kind: ControlKind | "reset", choice: Choice = {}, confirmed?: string): Promise<Press> {
+		return this.#queue(() => this.#send(kind, choice, confirmed).catch((): Press => ({ outcome: "failed" })));
 	}
 
 	#queue<T>(task: () => Promise<T>): Promise<T> {
@@ -119,12 +131,26 @@ export class Telemetry {
 		return run;
 	}
 
-	async #send(kind: ControlKind | "reset", choice: Choice): Promise<Press> {
+	/** Ein anderer Bus beginnt wieder mit der ersten Richtung. */
+	#applyFlipped(controls: Controls | undefined, vehicle: string, stale = false): void {
+		// Eine veraltete Abfrage zu einem anderen Bus lässt die Merker des gefahrenen Busses stehen.
+		const other = vehicle !== this.#flippedOn;
+		if (other && !stale) {
+			this.#flipped.clear();
+			this.#flippedOn = vehicle;
+		}
+		if (!controls) return;
+		controls.flipped = other && stale ? new Set() : this.#flipped;
+		applyDirections(controls, stale ? new Set(controls.flipped) : this.#flipped);
+	}
+
+	async #send(kind: ControlKind | "reset", choice: Choice, confirmed?: string): Promise<Press> {
 		const address = this.#address;
 		const door = doorNumber(choice);
 		const control = kind === "door" ? `door ${door}` : kind;
 		const events: string[] = [];
 		const answers: string[] = [];
+		this.#presses++;
 		// Schon vor der ersten Abfrage, damit die Diagnose auch einen gescheiterten Tastendruck zeigt.
 		this.lastAction = { control, events, answers };
 		const current = async () => String((await this.#get<{ CurrentVehicle?: unknown }>(address, "player"))?.CurrentVehicle || "");
@@ -136,8 +162,12 @@ export class Telemetry {
 		if (!id || (await current()) !== id) return { outcome: "failed" };
 		this.#ramp.apply(controls, id);
 		this.#kneel.apply(controls, id);
+		this.#applyFlipped(controls, id);
 		const target = select(controls, kind, choice);
-		events.push(...(target?.events ?? []));
+		// Die Bestätigung gilt nur für denselben Bus und dieselbe Aktion.
+		const token = `${id} ${target?.events.join(" ")}`;
+		if (target?.guard && confirmed !== token) return { outcome: "confirm", token };
+		events.push(...(target?.idle ? [] : (target?.events ?? [])));
 		const vehicle = encodeURIComponent(id);
 		if (kind === "door" && door === 1 && events.length && target?.on !== undefined) this.#wings.pressed(target.on);
 		const pause = () => new Promise((resolve) => setTimeout(resolve, BETWEEN_EVENTS));
@@ -173,22 +203,34 @@ export class Telemetry {
 			}
 			if (kind === "ramp") this.#ramp.moved(events[0]!);
 			if (kind === "kneel") this.#kneel.moved(events[0]!);
+			if (kind === "custom" && choice.action === BOTH && !this.#flipped.delete(choice.button!)) this.#flipped.add(choice.button!);
 			refresh();
 			let released: Promise<unknown> | undefined;
 			const release = () => {
 				clearTimeout(limit);
-				return (released ??= this.#queue(() => letGo(pressed).then(refresh)));
+				return (released ??= this.#queue(async () => {
+					await letGo(pressed);
+					// Die Lichthupe ohne eigenen Taster schaltet beim Loslassen zurück.
+					if (target.again) {
+						for (const event of pressed) {
+							await pause();
+							await call("sendeventpress", event).catch(() => false);
+							await letGo([event]);
+						}
+					}
+					refresh();
+				}));
 			};
 			const limit = setTimeout(release, LONGEST_HOLD);
 			return { outcome: "sent", release };
 		}
 		for (const [i, event] of events.entries()) {
 			if (i > 0) await pause();
-			if (!event.endsWith("Button")) {
+			if (!target!.tap && !event.endsWith("Button")) {
 				if (!(await call("sendevent", event))) return { outcome: "failed" };
 				continue;
 			}
-			// Aktionen auf „…Button“ (MAN) sind Taster: drücken, kurz halten, loslassen.
+			// Drehschalter und Aktionen auf „…Button“ (MAN) sind Taster: drücken, kurz halten, loslassen.
 			let pressed = false;
 			try {
 				pressed = await call("sendeventpress", event);
@@ -200,6 +242,10 @@ export class Telemetry {
 		}
 		refresh();
 		if (!events.length) return { outcome: "failed" };
+		if (kind === "headlight" || kind === "wiper") {
+			if (events[0]!.endsWith("Down")) this.#flipped.add(direction(kind));
+			else this.#flipped.delete(direction(kind));
+		}
 		// Gesendet wird trotzdem. Meldet der Bus die Bedingung falsch, geht die Tür dennoch auf.
 		return { outcome: target?.blocked ? "blocked" : "sent" };
 	}
@@ -221,6 +267,7 @@ export class Telemetry {
 			const id = String((player as { CurrentVehicle?: unknown } | undefined)?.CurrentVehicle);
 			// Einmal festhalten: Kommt während der Abfrage eine Taste dazu, gilt sie erst ab der nächsten.
 			const [wantsBus, wantsNavi] = [this.#wantsBus, this.#wantsNavi];
+			const presses = this.#presses;
 			const vehicle = wantsBus
 				? await this.#get<RawVehicle>(address, "vehicles/Current").then(
 						(found) => ((this.#vehicleOf = id), pickVehicle(found)),
@@ -240,6 +287,7 @@ export class Telemetry {
 					if (wings === this.#wings) wings.apply(connection.controls, id);
 					this.#ramp.apply(connection.controls, id);
 					this.#kneel.apply(connection.controls, id);
+					this.#applyFlipped(connection.controls, id, presses !== this.#presses);
 				}
 				if (wantsNavi) connection.navi = this.#navigate(state, route, address);
 			}

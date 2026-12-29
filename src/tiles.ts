@@ -2,7 +2,8 @@
 // unten eine „Strecke“, die denselben Wert als Position zeigt.
 import type { DelayAt } from "./address.ts";
 import type { Bus } from "./bus.ts";
-import { CONTROLS, doorNumber, select, variant, type Choice, type Control, type ControlKind, type Controls, type Wing } from "./controls.ts";
+import { CONTROLS, doorNumber, select, variant, VARIANTS, type Choice, type Control, type ControlKind, type Controls, type Wing } from "./controls.ts";
+import { switchName } from "./names.ts";
 import type { Navi, NaviView, Point } from "./navi.ts";
 import type { Connection } from "./telemetry.ts";
 import { drawText, fitBlock, fitLine, measure } from "./text.ts";
@@ -28,6 +29,17 @@ export const TILES = {
 	ramp: "Rampe",
 	light: "Innenlicht",
 	driverlight: "Fahrerlicht",
+	headlight: "Fahrlicht",
+	highbeam: "Fernlicht",
+	fog: "Nebellicht",
+	wiper: "Wischer",
+	engine: "Motor",
+	gear: "Gang",
+	aircon: "Klima",
+	temperature: "Temperatur",
+	custom: "Schalter",
+	fuel: "Tank",
+	passengers: "Fahrgäste",
 } as const;
 export type TileKind = keyof typeof TILES;
 
@@ -36,6 +48,8 @@ export interface TileSettings extends Choice {
 	tolerance?: number | string;
 	/** „minutes“ blendet die Sekunden aus. */
 	format?: "seconds" | "minutes";
+	/** Eigene Beschriftung der freien Taste. */
+	label?: string;
 }
 
 export const COLOR = {
@@ -285,6 +299,32 @@ export function noResetTile(): string {
 	return frame(label(TILES.request) + name("Nicht verfügbar") + line(START, END, COLOR.track, "0.1 13.61"));
 }
 
+/** Während der Fahrt: erst der zweite Druck gilt. */
+export function confirmTile(): string {
+	return frame(label("Fahrt läuft", COLOR.late) + name("Nochmal drücken") + line(START, END, COLOR.late));
+}
+
+function fuelTile({ fuel }: Bus): string {
+	if (!fuel) return idle("fuel", "Keine Daten");
+	const fill = fuel.low ? COLOR.late : COLOR.onTime;
+	return frame(
+		label(fuel.electric ? "Akku" : TILES.fuel, fuel.low ? COLOR.late : COLOR.label) +
+			bigValue(`${Math.round(fuel.share * 100)} %`, fuel.low ? COLOR.late : COLOR.value) +
+			line(START, END, COLOR.track) +
+			line(START, at(fuel.share), fill),
+	);
+}
+
+function passengersTile({ seats }: Bus): string {
+	if (!seats) return idle("passengers", "Keine Daten");
+	return frame(
+		label(TILES.passengers) +
+			bigValue(`${seats.taken}/${seats.total}`, seats.taken ? COLOR.value : COLOR.muted) +
+			line(START, END, COLOR.track) +
+			(seats.taken ? line(START, at(seats.taken / seats.total), COLOR.route) : ""),
+	);
+}
+
 /** Gestrichelt heißt wie bei den Bedientasten: Diese Taste kann hier nur anzeigen. */
 function requestTile({ stopRequest }: Bus, resettable: boolean): string {
 	const dash = resettable ? "" : "0.1 13.61";
@@ -361,6 +401,92 @@ const driverSymbol = (color: string) =>
 	stroke("M52 81H92M72 84V102", color, 6) +
 	stroke("M72 45V52M50 49L55 55M94 49L89 55", color, 6);
 
+/** Scheinwerfer mit Strahlen nach links. `beam`: Richtung der Strahlen. */
+const lamp = (color: string, beam: string) =>
+	`<path d="M78 55C100 55 110 64 110 75C110 86 100 95 78 95Z" fill="${color}" stroke="${color}" stroke-width="6" stroke-linejoin="round"/>` + stroke(beam, color, 6);
+const LOW_BEAM = "M64 58L36 66M64 75L36 83M64 92L36 100";
+const HIGH_BEAM = "M64 58H34M64 75H34M64 92H34";
+const fogSymbol = (mode: string, color: string) => {
+	const symbol = lamp(color, LOW_BEAM) + stroke("M50 49q7 9 0 17t0 17t0 17", color, 5);
+	// Das Schlusslicht leuchtet nach hinten.
+	return mode === "rear" ? `<g transform="translate(144) scale(-1 1)">${symbol}</g>` : symbol;
+};
+
+/*
+ * Zeichen mit kleinem Wort darunter (Fahrlicht und Wischer). Jedes Zeichen sitzt mittig um
+ * (72, 66) und bleibt zwischen y 46 und 86, damit Beschriftung und Wort frei stehen.
+ */
+const captioned = (symbol: string, word: string, color: string) =>
+	symbol + drawText(word, 72 - measure(word, "text", 23) / 2, 108, { face: "text", size: 23, fill: color });
+
+/** Große Lampe, flache Seite bei x, 33 breit. */
+const headlamp = (x: number, color: string) =>
+	`<path d="M${x} 47C${x + 22} 47 ${x + 33} 55 ${x + 33} 66C${x + 33} 77 ${x + 22} 85 ${x} 85Z" fill="${color}" stroke="${color}" stroke-width="5" stroke-linejoin="round"/>`;
+/** Abblendlicht: die Lampe nah an der Mitte, links kurze geneigte Strahlen. */
+const lowBeam = (color: string) => headlamp(70, color) + stroke("M60 49L42 55M60 63L42 69M60 77L42 83", color, 6);
+/** Standlicht: zwei kleine Leuchten, Rücken an Rücken. */
+const parkingLight = (color: string) => {
+	const side =
+		`<path d="M77 55C87 55 92 60 92 66C92 72 87 77 77 77Z" fill="${color}" stroke="${color}" stroke-width="5" stroke-linejoin="round"/>` +
+		stroke("M100 56L108 52M101 66H110M100 76L108 80", color, 5);
+	return side + `<g transform="translate(144) scale(-1 1)">${side}</g>`;
+};
+
+/** Zeichen je Stellung des Lichtschalters. Ohne Licht steht die Lampe allein in der Mitte. */
+function headlightSymbol(word: string | undefined, color: string): string {
+	const symbol =
+		word === "Stand"
+			? parkingLight(color)
+			: word === "Nebel"
+				? lowBeam(color) + stroke("M51 47q6 9.5 0 19t0 19", color, 5)
+				: word === "Abblend"
+					? lowBeam(color)
+					: headlamp(56, color);
+	return captioned(symbol, word ?? "", color);
+}
+
+/** Bewegungsbögen links vom Arm, um den Drehpunkt (72, 84): einer bei „Normal“, zwei bei „Schnell“. */
+const WIPER_MOTION: Record<string, string> = {
+	Normal: "M55.7 67.7A23 23 0 0 1 72 61",
+	Schnell: "M60.7 72.7A16 16 0 0 1 72 68M51.5 63.5A29 29 0 0 1 72 55",
+};
+
+/**
+ * Frontscheibe als Fächer mit einem Wischerarm. Aus liegt er unten, bei „Intervall“ steht er im
+ * gestrichelten Feld, bei „Normal“ und „Schnell“ schwingt er und zieht Bögen hinter sich her.
+ */
+function wiperSymbol(word: string | undefined, color: string): string {
+	const motion = WIPER_MOTION[word ?? ""];
+	const arm = `M72 84L${word === "Aus" ? "53 62" : motion ? "90 57" : "72 53"}`;
+	const dash = word === "Intervall" ? ` stroke-dasharray="7 11"` : "";
+	const field = `<path d="M36 60Q72 34 108 60L86 82Q72 72 58 82Z" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"${dash}/>`;
+	const pivot = `<circle cx="72" cy="84" r="5" fill="${color}"/>`;
+	return captioned(field + (motion ? stroke(motion, color, 5) : "") + stroke(arm, COLOR.background, 13) + stroke(arm, color, 6) + pivot, word ?? "", color);
+}
+
+/** Motorblock, wie die Motorkontrollleuchte. */
+const engineSymbol = (color: string) =>
+	stroke("M58 50H86M72 50V60M46 62H92L102 72H110V66M110 66V96M110 90H102L94 98H62L52 88H46V62M32 66V84M32 75H46", color, 6);
+
+/** Schneeflocke. */
+const airconSymbol = (color: string) =>
+	stroke("M72 46V104M47 60L97 90M47 90L97 60M64 50L72 57L80 50M64 100L72 93L80 100", color, 6);
+
+/** Thermometer mit Pfeil für wärmer oder kälter. */
+const temperatureSymbol = (mode: string, color: string) =>
+	stroke("M56 82V52a7 7 0 0 1 14 0V82a14 14 0 1 1-14 0Z", color, 6) +
+	stroke(mode === "colder" ? "M94 54V96M84 86L94 97L104 86" : "M94 96V54M84 64L94 53L104 64", color);
+
+/** Kippschalter. */
+const switchSymbol = (on: boolean, color: string) =>
+	`<rect x="40" y="58" width="64" height="34" rx="17" stroke="${color}" stroke-width="6"/>` + `<circle cx="${on ? 87 : 57}" cy="75" r="10" fill="${color}"/>`;
+
+/** Der Buchstabe des Gangs, groß. */
+const gearSymbol = (letter: string, color: string) =>
+	drawText(letter, 72 - measure(letter, "display", 72) / 2, 100, { face: "display", size: 72, fill: color });
+
+const GEAR_COLORS: Record<string, string> = { D: COLOR.route, N: COLOR.value, R: COLOR.late };
+
 interface Look {
 	/** Farbe, solange die Funktion an ist. */
 	color: string;
@@ -385,6 +511,15 @@ const LOOKS: Record<ControlKind, Look> = {
 	ramp: { color: COLOR.early, symbol: (_, color, __, ___, mode = "out") => rampSymbol(mode, color) },
 	light: { color: COLOR.route, symbol: (_, color, __, ___, mode = "toggle") => lightSymbol(mode, color) },
 	driverlight: { color: COLOR.route, symbol: (_, color) => driverSymbol(color) },
+	headlight: { color: COLOR.onTime, symbol: (_, color, __, ___, word) => headlightSymbol(word, color) },
+	highbeam: { color: COLOR.early, symbol: (_, color) => lamp(color, HIGH_BEAM) },
+	fog: { color: COLOR.route, symbol: (_, color, __, ___, mode = "front") => fogSymbol(mode, color) },
+	wiper: { color: COLOR.early, symbol: (_, color, __, ___, word) => wiperSymbol(word, color) },
+	engine: { color: COLOR.onTime, symbol: (_, color) => engineSymbol(color) },
+	gear: { color: COLOR.route, symbol: (_, color, __, ___, mode = "–") => gearSymbol(mode, color) },
+	aircon: { color: COLOR.early, symbol: (_, color) => airconSymbol(color) },
+	temperature: { color: COLOR.route, symbol: (_, color, __, ___, mode = "warmer") => temperatureSymbol(mode, color) },
+	custom: { color: COLOR.route, symbol: switchSymbol },
 };
 
 /** Eine offene Tür geht vor, ohne Haken. Ob die Freigabe an ist, zeigt der Strich unten. */
@@ -407,22 +542,47 @@ const VARIANT_TITLES: Record<string, string> = {
 	"ramp in": "Rampe ein",
 	"light dim": "Gedimmt",
 	"light bright": "Hell",
+	"headlight up": "Licht weiter",
+	"headlight down": "Licht zurück",
+	"highbeam flash": "Lichthupe",
+	"fog rear": "Nebelschluss",
+	"wiper up": "Wischer +",
+	"wiper down": "Wischer −",
+	"gear d": "Gang D",
+	"gear n": "Gang N",
+	"gear r": "Gang R",
+	"temperature warmer": "Wärmer",
+	"temperature colder": "Kälter",
 };
 
 const modeOf = (kind: ControlKind, settings: TileSettings) =>
-	kind === "kneel" || kind === "ramp" || kind === "light" ? variant(kind, settings) : undefined;
+	Object.hasOwn(VARIANTS, kind) ? variant(kind as keyof typeof VARIANTS, settings) : undefined;
+
+/** Diese Tasten zeigen ihre Stufe groß in der Mitte statt eines Zeichens. */
+const BIG_WORD: readonly ControlKind[] = ["temperature", "custom"];
 
 function controlTitle(kind: ControlKind, settings: TileSettings, control?: Control): string {
 	if (kind === "door") return `${TILES.door} ${doorNumber(settings)}`;
+	if (kind === "custom") return settings.label?.trim() || (settings.button ? switchName(settings.button) : TILES.custom);
 	return control?.title ?? VARIANT_TITLES[`${kind} ${modeOf(kind, settings)}`] ?? TILES[kind];
 }
 
 function controlTile(kind: ControlKind, controls: Controls, settings: TileSettings, ownTiles: number[]): string {
 	const control = select(controls, kind, settings);
 	const title = controlTitle(kind, settings, control);
-	if (!control) return idle(kind, "Nicht in diesem Bus", title);
-	const { color, symbol } = LOOKS[kind];
-	const on = control.on === true;
+	if (!control) return idle(kind, kind === "custom" && !settings.button ? "Schalter wählen" : "Nicht in diesem Bus", title);
+	const { symbol } = LOOKS[kind];
+	let { color } = LOOKS[kind];
+	let on = control.on === true;
+	// Wie im Armaturenbrett: Nebellicht vorn grün wie das Fahrlicht, die Schlussleuchte gelb.
+	if (kind === "fog" && variant("fog", settings) === "front") color = COLOR.onTime;
+	if (kind === "gear") {
+		// Jeder Gang hat seine Farbe. Die Wechseltaste leuchtet in jedem, die festen nur in ihrem.
+		const cycles = variant("gear", settings) === "dn";
+		const letter = cycles ? control.word : variant("gear", settings).toUpperCase();
+		color = GEAR_COLORS[letter ?? ""] ?? color;
+		if (cycles) on = control.word !== undefined;
+	}
 	if (kind === "clearance") {
 		// Türen mit eigener Taste zeigen das selbst.
 		const open = controls.doors.flatMap((entry, i) => (entry?.on && !ownTiles.includes(i + 1) ? [i + 1] : []));
@@ -432,10 +592,17 @@ function controlTile(kind: ControlKind, controls: Controls, settings: TileSettin
 	const lit = on && !control.dim;
 	const fill = lit ? color : control.on === undefined ? COLOR.value : COLOR.muted;
 	const words = kind === "door" ? ["offen", "zu"] : kind === "kneel" && modeOf(kind, settings) !== "auto" ? ["unten", "oben"] : undefined;
-	const word = words && control.on !== undefined ? words[on ? 0 : 1]! : "";
+	const big = BIG_WORD.includes(kind) ? control.word : undefined;
+	const word = words && control.on !== undefined ? words[on ? 0 : 1]! : kind === "engine" ? (control.word ?? "") : "";
+	// Bei „Gang D/N“ steht der eingelegte Gang groß, bei den übrigen Gangtasten der Gang der Taste.
+	const variantName = modeOf(kind, settings);
+	const mode =
+		kind === "headlight" || kind === "wiper" ? control.word : kind !== "gear" ? (control.direction ?? variantName) : variantName === "dn" ? (control.word ?? "–") : variantName!.toUpperCase();
+	// Die Wechseltaste sagt, welcher Gang als Nächstes kommt, damit R niemanden überrascht.
+	const next = kind === "gear" && control.next ? `dann ${control.next}` : "";
 	return frame(
-		(word ? header(title, word, fill) : label(title, on ? color : COLOR.label)) +
-			symbol(lit, fill, control.locked, control.wings, control.direction ?? modeOf(kind, settings)) +
+		(word ? header(title, word, fill) : next ? header(title, next, COLOR.label) : label(title, on ? color : COLOR.label)) +
+			(big !== undefined ? bigValue(big, on ? color : control.on === undefined ? COLOR.value : COLOR.muted) : symbol(lit, fill, control.locked, control.wings, mode)) +
 			line(START, END, on ? color : COLOR.track, control.events.length ? "" : "0.1 13.61"),
 	);
 }
@@ -460,6 +627,10 @@ export function renderTile(
 		const title = controlTitle(kind as ControlKind, settings);
 		if (!connection.controls) return idle(kind, "Kein Bus", title);
 		return controlTile(kind as ControlKind, connection.controls, settings, ownTiles);
+	}
+	if (kind === "fuel" || kind === "passengers") {
+		if (!connection.bus) return idle(kind, "Kein Bus");
+		return kind === "fuel" ? fuelTile(connection.bus) : passengersTile(connection.bus);
 	}
 	if (kind === "speed" || kind === "request") {
 		if (!connection.bus) return idle(kind, "Kein Bus");
