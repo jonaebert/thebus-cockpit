@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fitBlock, measure } from "../src/text.ts";
-import { formatClock, formatDelay, formatDistance, renderTile, TILES, type TileKind } from "../src/tiles.ts";
+import { COLOR, formatClock, formatDelay, formatDistance, renderTile, TILES, type TileKind } from "../src/tiles.ts";
 
 test("Plus heißt zu spät, Minus zu früh", () => {
 	assert.equal(formatDelay(135), "+2:15");
@@ -28,6 +28,7 @@ test("Abfahrt: früh an der Endstation ist nach der Abfahrtszeit nichts überfä
 	const tile = (untilDeparture: number) => renderTile("departure", { online: true, clock: 28920, trip: { ...trip, untilDeparture } });
 	// Kein Zusatzwert und kein Rot, also dasselbe Bild, egal wie lange die Zeit vorbei ist.
 	assert.equal(tile(-5), tile(-300));
+	assert.ok(!tile(-5).includes(COLOR.late));
 });
 
 test("Entfernungen gerundet", () => {
