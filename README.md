@@ -70,6 +70,8 @@ Zieh die Aktion auf einen Regler. Das Feld darüber auf dem Touchstreifen zeigt 
 
 Unter OpenDeck braucht der Touchstreifen Version 2.13.0 oder neuer. Die Regler sind bisher nur simuliert getestet, **noch nicht am echten Gerät**.
 
+Wartest du an der Haltestelle auf die Abfahrt, zeigt **Verspätung** stattdessen „Abfahrt in“ mit der verbleibenden Zeit.
+
 Bei **Verspätung** kannst du einstellen, ab welcher Abweichung der Bus nicht mehr als pünktlich gilt und ob Sekunden angezeigt werden.
 
 **Verspätung unterwegs:** In den zentralen Einstellungen wählst du, was die Tasten Verspätung und Abfahrt zwischen zwei Halten zeigen:

@@ -154,8 +154,27 @@ export function punctuality(delay: number, settings: TileSettings): [string, str
 	return delay >= limit ? ["Zu spät", COLOR.late] : delay <= -limit ? ["Zu früh", COLOR.early] : ["Pünktlich", COLOR.onTime];
 }
 
+/**
+ * Sekunden bis zur Abfahrt, solange der Bus planmäßig am Halt wartet, etwa in der Pause vor der
+ * Fahrt. Dann ist „0:00 pünktlich“ keine Auskunft.
+ */
+export const waiting = ({ atStop, delay, untilDeparture }: Trip) =>
+	atStop && delay === 0 && untilDeparture !== undefined && untilDeparture > 0 ? untilDeparture : undefined;
+
+function waitingTile(left: number, format: TileSettings["format"]): string {
+	return frame(
+		label("Abfahrt in", COLOR.route) +
+			bigValue(format === "minutes" ? `${Math.ceil(left / 60)} min` : formatSpan(left)) +
+			line(START, END, COLOR.track) +
+			// Wie auf der Taste „Abfahrt“: Die Strecke läuft in den letzten fünf Minuten voll.
+			line(START, at(1 - left / 300), COLOR.route),
+	);
+}
+
 function delayTile(trip: Trip, settings: TileSettings): string {
 	if (trip.delay === undefined) return idle("delay", "Keine Daten");
+	const left = waiting(trip);
+	if (left !== undefined) return waitingTile(left, settings.format);
 	const [word, fill] = punctuality(trip.delay, settings);
 	// Mitte = pünktlich, Rand = fünf Minuten oder mehr.
 	const x = at(0.5 + trip.delay / 600);

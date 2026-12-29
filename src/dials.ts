@@ -3,7 +3,7 @@ import type { DelayAt } from "./address.ts";
 import type { Dial, DialKind } from "./controls.ts";
 import type { Connection } from "./telemetry.ts";
 import { drawText, fitBlock, fitLine, measure } from "./text.ts";
-import { COLOR, formatDelay, headlightArt, NAVI_MESSAGES, naviParts, punctuality, TILES, tooFast, wiperArt, type TileSettings } from "./tiles.ts";
+import { COLOR, formatDelay, formatSpan, headlightArt, NAVI_MESSAGES, naviParts, punctuality, TILES, tooFast, waiting, wiperArt, type TileSettings } from "./tiles.ts";
 
 /** Die Anzeigen, zwischen denen die Fahrtanzeige wechselt. */
 export const VIEWS = ["stop", "navi", "speed"] as const;
@@ -119,6 +119,7 @@ function dashStrip(view: View, connection: Connection & { online: true }, settin
 		);
 	}
 	const delay = delayAt === "arrival" ? trip.delayAtArrival : trip.delay;
+	const left = waiting({ ...trip, delay });
 	const block = fitBlock(trip.stop, "text", { width: WIDTH, height: 46, maxSize: 28, minSize: 17, leading: 1.02 });
 	const step = block.size * 1.02;
 	const first = 53 - ((block.lines.length - 1) * step) / 2 + block.size * 0.35;
@@ -126,8 +127,8 @@ function dashStrip(view: View, connection: Connection & { online: true }, settin
 		header(
 			trip.atStop ? "Am Halt" : TILES.stop,
 			trip.atStop ? COLOR.route : COLOR.label,
-			delay === undefined ? "" : formatDelay(delay, settings.format),
-			delay === undefined ? COLOR.label : punctuality(delay, settings)[1],
+			left !== undefined ? `in ${formatSpan(left)}` : delay === undefined ? "" : formatDelay(delay, settings.format),
+			left !== undefined ? COLOR.route : delay === undefined ? COLOR.label : punctuality(delay, settings)[1],
 		) +
 			block.lines.map((text, i) => drawText(text, LEFT, first + i * step, { face: "text", size: block.size, fill: COLOR.value })).join("") +
 			progress(trip.atStop ? 1 : trip.legProgress, COLOR.route),

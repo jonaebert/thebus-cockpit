@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fitBlock, measure } from "../src/text.ts";
-import { COLOR, formatClock, formatDelay, formatDistance, renderTile, TILES, type TileKind } from "../src/tiles.ts";
+import { COLOR, formatClock, formatDelay, formatDistance, renderTile, TILES, waiting, type TileKind } from "../src/tiles.ts";
 
 test("Plus heißt zu spät, Minus zu früh", () => {
 	assert.equal(formatDelay(135), "+2:15");
@@ -97,4 +97,17 @@ test("Blinker: In der Dunkelphase bleibt der Strich unten farbig", () => {
 	assert.equal(track(tile({ on: true, dim: true })), track(tile({ on: true })));
 	assert.notEqual(track(tile({ on: true })), track(tile({ on: false })));
 	assert.notEqual(tile({ on: true, dim: true }), tile({ on: true }));
+});
+
+test("Warten auf die Abfahrt: Zeit bis dahin statt „0:00 Pünktlich“", () => {
+	const trip = {
+		delay: 0, delayAtArrival: 0, stop: "Alexanderplatz", atStop: true, departure: 55800, untilDeparture: 203,
+		legProgress: 1, destination: "Ende", stopsLeft: 17, stopsTotal: 18,
+	};
+	const tile = (change: object) => renderTile("delay", { online: true, clock: 55597, trip: { ...trip, ...change } });
+	assert.equal(waiting(trip), 203);
+	assert.notEqual(tile({}), tile({ untilDeparture: 0 }));
+	assert.notEqual(tile({}), tile({ untilDeparture: 202 }));
+	// Unterwegs, verspätet oder zu früh bleibt es bei der Abweichung.
+	for (const change of [{ atStop: false }, { delay: 20 }, { delay: -20 }]) assert.equal(waiting({ ...trip, ...change }), undefined);
 });
